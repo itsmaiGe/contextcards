@@ -17,10 +17,11 @@ function nodeBinary() {
   return process.execPath;
 }
 
-/** Copy the CLI sources to ~/.contextcards/app so the service survives npx cache cleanup. */
+/** The service runs the copy in ~/.contextcards/app (where the installer puts it); copy there when run from elsewhere. */
 function installAppCopy() {
   const src = path.dirname(fileURLToPath(import.meta.url));
   const dest = path.join(appCopy(), "src");
+  if (path.resolve(src) === path.resolve(dest)) return path.join(dest, "cli.mjs");
   fs.rmSync(appCopy(), { recursive: true, force: true });
   fs.mkdirSync(dest, { recursive: true });
   fs.cpSync(src, dest, { recursive: true });
@@ -96,8 +97,11 @@ export function uninstallService() {
     } catch {}
     removed.push(unitPath());
   }
-  fs.rmSync(appCopy(), { recursive: true, force: true });
   return removed;
+}
+
+export function serviceInstalled() {
+  return (process.platform === "darwin" && fs.existsSync(plistPath())) || (process.platform === "linux" && fs.existsSync(unitPath()));
 }
 
 export function serviceStatus() {

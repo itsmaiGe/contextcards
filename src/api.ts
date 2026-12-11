@@ -29,7 +29,7 @@ import { enqueue, processInbox, retryFailed } from "./processor.ts";
 import { loadSettings, publicSettings, saveSettings } from "./settings.ts";
 import { errorJson, json, nowIso, parseTags } from "./util.ts";
 
-export const VERSION = "0.2.0";
+export const VERSION = "0.3.0";
 const MAX_BODY = 1_000_000;
 
 async function readJson(req: Request): Promise<any> {

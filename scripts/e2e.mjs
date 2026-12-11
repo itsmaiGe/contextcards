@@ -7,6 +7,8 @@ import crypto from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import { start as startMock, calls } from "./mock-llm.mjs";
+import { writeBundle } from "./build-cli-bundle.mjs";
+writeBundle();
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const workerDir = root;
@@ -266,6 +268,28 @@ try {
     const dis = ctx("disconnect");
     check(dis.includes("Codex") && !fs.existsSync(path.join(home, ".contextcards")), "disconnect 移除配置和本地数据");
     check(fs.readFileSync(path.join(home, ".codex", "config.toml"), "utf8").trim() === 'model = "gpt"' && !fs.existsSync(path.join(home, ".codex", "AGENTS.md")), "Codex 配置恢复原样");
+    fs.rmSync(home, { recursive: true, force: true });
+  }
+
+  console.log("安装脚本（curl | sh）");
+  {
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "cc-inst-"));
+    fs.mkdirSync(path.join(home, ".local", "bin"), { recursive: true });
+    const env = { ...process.env, HOME: home, PATH: `${path.join(home, ".local", "bin")}:${path.dirname(process.execPath)}:/usr/bin:/bin` };
+    delete env.CONTEXTCARDS_DIR;
+    const bundle = await fetch(`${BASE}/cli/bundle.json`).then((x) => x.json());
+    check(bundle.version === JSON.parse(fs.readFileSync(path.join(root, "cli", "package.json"), "utf8")).version && Object.keys(bundle.files).length > 10, `服务器分发 ctx ${bundle.version}`);
+    const sh = (cmd) => new Promise((resolve) => execFile("/bin/sh", ["-c", cmd], { env, cwd: home }, (err, stdout, stderr) => resolve({ code: err ? err.code || 1 : 0, out: stdout + stderr })));
+    const inst = await sh(`curl -fsSL ${BASE}/install | sh -s -- --token ${token} --no-service`);
+    check(inst.code === 0 && inst.out.includes("已连接到") && inst.out.includes("ctx status"), "一行命令完成安装和连接");
+    if (process.env.SHOW_INSTALL) console.log(inst.out);
+    check(fs.existsSync(path.join(home, ".contextcards", "app", "src", "cli.mjs")) && fs.lstatSync(path.join(home, ".local", "bin", "ctx")).isSymbolicLink(), "工具装到 ~/.contextcards，ctx 命令可直接使用");
+    check((await sh("ctx status")).out.includes("连接：正常"), "ctx status 正常");
+    check((await sh("ctx update")).out.includes("已是最新版本"), "ctx update 从服务器更新");
+    const bad = await sh(`curl -fsSL ${BASE}/install | sh -s -- --token cc_wrong --no-service`);
+    check(bad.code !== 0 && bad.out.includes("令牌无效"), "安装时令牌错误给出提示");
+    const dis = await sh("ctx disconnect");
+    check(dis.out.includes("已删除本地数据") && !fs.existsSync(path.join(home, ".contextcards")) && !fs.existsSync(path.join(home, ".local", "bin", "ctx")), "disconnect 删除工具、数据和 ctx 命令");
     fs.rmSync(home, { recursive: true, force: true });
   }
 

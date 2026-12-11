@@ -9,10 +9,12 @@ import { call } from "./api.mjs";
 import { TOOLS, detectTools, cleanupSharedGeminiBlock } from "./tools.mjs";
 import { ADAPTERS } from "./adapters/index.mjs";
 import { collectOnce, initCursors } from "./collect.mjs";
-import { installService, uninstallService, serviceStatus } from "./service.mjs";
+import { installService, uninstallService, serviceStatus, serviceInstalled } from "./service.mjs";
+import { fetchBundle, writeBundle, launcherLinks } from "./update.mjs";
+import { home } from "./paths.mjs";
 import { checkServer, envProxy, reexecWithProxy } from "./net.mjs";
 
-const VERSION = "0.2.0";
+const VERSION = "0.3.0";
 
 const HELP = `ContextCards ${VERSION}
 
@@ -26,6 +28,7 @@ const HELP = `ContextCards ${VERSION}
         --proxy http://127.0.0.1:7890  通过 HTTP 代理连接（保存下来，后台服务也会用；--proxy off 取消）
         --yes                          不逐项询问
   set-url <新地址>                      服务器换了地址（例如绑定了自己的域名）后，把这台电脑切到新地址
+  update                               从服务器更新 ctx 到最新版本（后台服务也会自动更新）
   disconnect [--keep-data]             断开：移除所有 AI 工具配置、后台服务和本地数据
   status                               查看连接和采集状态
   collect [--dry-run]                  立即采集一次（--dry-run 只显示将上传的内容）
@@ -159,6 +162,14 @@ async function cmdSetUrl(args) {
   console.log("手机或网页上添加过的连接器需要用新地址重新添加。");
 }
 
+async function cmdUpdate() {
+  const cfg = need();
+  const b = await fetchBundle(cfg.server);
+  writeBundle(b);
+  if (serviceInstalled()) installService();
+  console.log(b.version === VERSION ? `已是最新版本 ${VERSION}（已重新安装）` : `已从 ${VERSION} 更新到 ${b.version}`);
+}
+
 async function cmdDisconnect(args) {
   const cfg = loadConfig();
   const results = [];
@@ -172,7 +183,13 @@ async function cmdDisconnect(args) {
   if (cleanupSharedGeminiBlock([])) results.push("GEMINI.md 说明");
   const removed = uninstallService();
   if (removed.length) results.push("后台服务");
-  if (!args["keep-data"]) removeAppDir();
+  if (!args["keep-data"]) {
+    for (const l of launcherLinks(home())) {
+      fs.rmSync(l, { force: true });
+      results.push(`命令 ${l}`);
+    }
+    removeAppDir();
+  }
   console.log(results.length ? `已移除：${results.join("、")}` : "没有找到需要移除的配置。");
   console.log(args["keep-data"] ? `本地配置保留在 ${appDir()}` : `已删除本地数据 ${appDir()}`);
   if (cfg?.server) console.log(`如不再使用这台设备，请在网页面板「设备与连接」里作废它的令牌。`);
@@ -185,7 +202,8 @@ async function cmdStatus() {
   console.log(`服务器：${cfg.server}`);
   try {
     const w = await call(cfg, "whoami");
-    console.log(`连接：正常（设备：${w.device?.name}，服务端版本 ${w.version}）`);
+    console.log(`连接：正常（设备：${w.device?.name}，服务端版本 ${w.version}，本机 ctx ${VERSION}）`);
+    if (w.version && w.version !== VERSION) console.log("  本机 ctx 和服务器版本不同，可以运行 ctx update 更新。");
   } catch (e) {
     console.log(`连接：失败（${e.message}）`);
   }
@@ -211,8 +229,23 @@ async function cmdCollect(args) {
 async function cmdDaemon() {
   const cfg = need();
   const stamp = () => new Date().toISOString().replace("T", " ").slice(0, 19);
-  console.log(`${stamp()} 采集服务启动`);
+  console.log(`${stamp()} 采集服务启动（ctx ${VERSION}）`);
+  let lastVersionCheck = 0;
   for (;;) {
+    if (Date.now() - lastVersionCheck > 6 * 3600_000) {
+      lastVersionCheck = Date.now();
+      try {
+        const fresh = loadConfig() || cfg;
+        const h = await fetch(`${fresh.server}/api/health`, { signal: AbortSignal.timeout(15_000) }).then((r) => r.json());
+        if (h?.version && h.version !== VERSION) {
+          writeBundle(await fetchBundle(fresh.server));
+          console.log(`${stamp()} 已更新到 ${h.version}，重新启动`);
+          process.exit(0);
+        }
+      } catch (e) {
+        console.log(`${stamp()} 检查更新失败：${e.message}`);
+      }
+    }
     try {
       const st = fs.statSync(logPath());
       if (st.size > 2 * 1024 * 1024) fs.truncateSync(logPath(), 0);
@@ -249,6 +282,8 @@ async function main() {
       return cmdConnect(args);
     case "set-url":
       return cmdSetUrl(args);
+    case "update":
+      return cmdUpdate();
     case "disconnect":
       return cmdDisconnect(args);
     case "status":

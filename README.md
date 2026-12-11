@@ -69,10 +69,12 @@ npm run setup
 2. 在那台电脑的终端运行显示的命令：
 
    ```bash
-   npx contextcards connect https://ctx.example.com --token cc_xxxxxxxx
+   curl -fsSL https://ctx.example.com/install | sh -s -- --token cc_xxxxxxxx
    ```
 
-   需要 Node.js 22.13 或更新版本。连接前会先检查网络和令牌，连不上时会说明原因。需要代理时在命令末尾加 `--proxy http://127.0.0.1:7890`（端口按你的代理软件填写），这个设置会保存下来，后台服务也会使用。
+   支持 macOS 和 Linux（Windows 请在 WSL 里运行），需要先安装 Node.js 22.13 或更新版本。这条命令从你自己的服务器下载 `ctx` 工具，装到 `~/.contextcards`，然后连接这台电脑。连接前会先检查网络和令牌，连不上时会说明原因。
+
+   需要代理时：下载用 `curl -x http://127.0.0.1:7890 ...`，并在命令末尾加 `--proxy http://127.0.0.1:7890`（端口按你的代理软件填写）。代理设置会保存下来，后台服务也会使用。
 
 `connect` 会：
 
@@ -112,7 +114,7 @@ npm run setup
 5. 已连接的电脑运行一次：
 
    ```bash
-   npx contextcards set-url https://ctx.example.com
+   ctx set-url https://ctx.example.com
    ```
 
    这会检查新地址能否连通，然后同步更新各 AI 工具的配置。手机 / 网页上的连接器需要用新地址重新添加。
@@ -127,9 +129,12 @@ npm run setup
 
 ## 命令行
 
+安装时会把 `ctx` 链接到 `~/.local/bin`、`/opt/homebrew/bin` 或 `/usr/local/bin` 中可写的一个；都不可用时，用 `~/.contextcards/bin/ctx` 运行。
+
 ```
 ctx connect <地址> --token <令牌>   连接这台电脑（--proxy http://127.0.0.1:7890 走代理）
 ctx set-url <新地址>                 服务器换了地址后切换过去
+ctx update                          从服务器更新 ctx
 ctx status                          连接和采集状态
 ctx collect --dry-run               显示将要上传的内容（不上传）
 ctx collect                         立即采集一次
@@ -161,7 +166,7 @@ ctx disconnect                      移除全部配置、后台服务和本地�
 
 - **一键部署的**：你的 GitHub 里有一份代码副本，它有改动时 Cloudflare 会自动重新部署。获取新版本：在副本仓库里运行 `git pull https://github.com/itsmaiGe/contextcards main && git push`。
 - **命令行部署的**：`git pull && npm install && npm run deploy`。
-- **电脑上的 `ctx`**：用 `npx contextcards` 运行时总是最新版；后台服务在下次 `connect` 时更新。
+- **电脑上的 `ctx`**：后台服务每 6 小时检查一次，服务器升级后自动更新；也可以手动运行 `ctx update`。
 
 ## 卸载
 
@@ -179,9 +184,9 @@ npx wrangler kv namespace delete --namespace-id <KV 的 ID>
 ```
 src/         Cloudflare Worker（TypeScript）：API、MCP、OAuth、整理队列、面板
 migrations/  D1 建表脚本
-cli/         本地命令行 ctx（npm 包 contextcards，纯 Node.js，无依赖）：工具配置、会话采集、脱敏
+cli/         本地命令行 ctx（纯 Node.js，无依赖，打包进 Worker 由 /install 分发）：工具配置、会话采集、脱敏
 test/        单元测试（脱敏、会话解析、工具配置）
-scripts/     deploy.mjs、setup-cloudflare.mjs、e2e.mjs（本地 Worker + 模拟模型 + MCP 客户端的端到端测试）
+scripts/     deploy.mjs、setup-cloudflare.mjs、build-cli-bundle.mjs、e2e.mjs（本地 Worker + 模拟模型 + MCP 客户端的端到端测试）
 ```
 
 ```bash

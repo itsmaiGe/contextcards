@@ -1,18 +1,18 @@
 {
   "name": "contextcards-server",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "type": "module",
   "description": "ContextCards server: a personal context library for AI tools, running on Cloudflare Workers.",
   "license": "MIT",
   "scripts": {
-    "dev": "wrangler dev",
+    "dev": "node scripts/build-cli-bundle.mjs && wrangler dev",
     "deploy": "node scripts/deploy.mjs",
     "setup": "node scripts/setup-cloudflare.mjs",
-    "test": "vitest run",
-    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "node scripts/build-cli-bundle.mjs && vitest run",
+    "typecheck": "node scripts/build-cli-bundle.mjs && tsc -p tsconfig.json --noEmit",
     "e2e": "node scripts/e2e.mjs",
-    "test:all": "vitest run && npm run typecheck && node scripts/e2e.mjs"
+    "test:all": "npm test && npm run typecheck && node scripts/e2e.mjs"
   },
   "dependencies": {
     "@cloudflare/workers-oauth-provider": "^1.4.2",

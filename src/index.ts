@@ -6,6 +6,7 @@ import { handleMcp, type McpIdentity } from "./mcp.ts";
 import { handleAuthorize } from "./oauth-page.ts";
 import { processInbox } from "./processor.ts";
 import { panelHtml } from "./ui.ts";
+import { bundleResponse, installScript } from "./install.ts";
 import { publicOrigin, randomToken } from "./util.ts";
 
 async function app(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
@@ -13,6 +14,10 @@ async function app(request: Request, env: Env, ctx: ExecutionContext): Promise<R
   const p = url.pathname;
   if (p.startsWith("/api/") || p === "/api") return handleApi(request, env, ctx);
   if (p === "/authorize") return handleAuthorize(request, env);
+  if (p === "/install" || p === "/install.sh") {
+    return new Response(installScript(url.origin), { headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" } });
+  }
+  if (p === "/cli/bundle.json") return bundleResponse();
   if (p === "/robots.txt") return new Response("User-agent: *\nDisallow: /\n", { headers: { "content-type": "text/plain" } });
   if (p === "/favicon.ico") return new Response(null, { status: 204 });
   if (p === "/" || p === "/index.html") {

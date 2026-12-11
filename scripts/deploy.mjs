@@ -5,6 +5,7 @@ import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { writeBundle } from "./build-cli-bundle.mjs";
 
 export const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const wranglerBin = path.join(root, "node_modules", ".bin", "wrangler");
@@ -27,6 +28,7 @@ function wrangler(args, { quiet = false } = {}) {
 }
 
 export function deploy({ quiet = false } = {}) {
+  writeBundle();
   const hasDbId = /"database_id"\s*:/.test(fs.readFileSync(configFile(), "utf8"));
   const migrate = () => wrangler(["d1", "migrations", "apply", "DB", "--remote"], { quiet });
   let out = "";
