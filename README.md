@@ -5,7 +5,7 @@
 <h1 align="center">ContextCards</h1>
 
 <p align="center">
-  换个 AI 工具，不用再从头交代一遍<br>
+  让不同的 AI 工具共用同一份背景资料<br>
   <sub>A personal "current state" wiki for your AI tools, running on your own Cloudflare</sub>
 </p>
 
@@ -24,29 +24,29 @@
   <img src="docs/pending.png" alt="待确认的修改" width="100%">
 </p>
 
-## 这是什么
+## 简介
 
-你在 Claude Code 里刚把路由器配好，转头去 Codex 问个问题，它啥都不知道，又得从头讲一遍。换台电脑、换到手机上的 ChatGPT，也一样。
+在 Claude Code 里配好的环境，换到 Codex 或手机上的 ChatGPT 后，对方并不知情，通常需要重新说明一遍。
 
-ContextCards 就是给这些 AI 共用的一个小档案库：你的设备、服务器、项目、习惯，各记一张「卡片」。哪个 AI 都能查，改完东西也会顺手更新卡片。档案放在你自己的 Cloudflare 账号里，免费版就够用。
+ContextCards 把你的设备、服务器、项目和使用习惯整理成一张张「卡片」，供各个 AI 工具查阅；AI 改完配置后也会提交更新。卡片存放在你自己的 Cloudflare 账号里，免费版即可。
 
-| | 没有它 | 用了它 |
+| | 不使用 | 使用 ContextCards |
 | --- | --- | --- |
-| 换 AI 工具 | 重新讲一遍背景 | AI 自己去查卡片 |
-| 记的是什么 | 一长串聊天记录 | 只记现在的样子，旧的直接替换 |
-| 改错了 | 很难找回 | 每次修改都留版本，能回滚 |
-| API Key | 每台电脑都要配 | 只在云端填一次 |
-| 数据放哪 | 别人的服务器 | 你自己的 Cloudflare |
+| 换 AI 工具 | 重新说明背景 | AI 自行查阅卡片 |
+| 记录内容 | 大量聊天记录 | 只记当前状态，旧内容直接替换 |
+| 改错了 | 难以找回 | 每次修改都保留版本，可回滚 |
+| API Key | 每台电脑分别配置 | 只在云端填写一次 |
+| 数据位置 | 第三方服务器 | 你自己的 Cloudflare |
 
 ## 功能
 
-- **一份档案，到处能用**：Codex、Claude Code、Gemini CLI、Antigravity、OpenCode、Cursor，加上手机和网页上的 ChatGPT、Claude
-- **只记现状**：新配置直接替换旧配置，不堆聊天记录。每一版都存着，能对比、能回滚
-- **两条路更新**：AI 改完东西当场提交一句说明；后台再从会话记录里查漏，漏掉的变更先放进「待确认」，你点了才生效
-- **整理在云端做**：用你自己选的模型（任何 OpenAI 兼容接口都行，便宜的就够），API Key 只在网页面板里填一次
-- **本地只做采集和脱敏**：电脑上的 `ctx` 不调模型，上传前先把密码、Key 之类的抹掉，云端存之前再抹一次
-- **一行命令连电脑**：面板生成命令，复制到终端就装好，之后自己更新
-- **不需要域名**：Cloudflare 免费给一个 `workers.dev` 地址，有自己的域名也能绑
+- **多个工具共用**：Codex、Claude Code、Gemini CLI、Antigravity、OpenCode、Cursor，加上手机和网页上的 ChatGPT、Claude
+- **只记现状**：新配置替换旧配置，不保存聊天记录。每个版本都会保留，可以对比和回滚
+- **两种更新方式**：AI 完成修改后提交一段说明；后台同时从会话记录中查找遗漏的变更，放入「待确认」，确认后才生效
+- **云端整理**：使用你选择的模型（支持任意 OpenAI 兼容接口，低价模型即可），API Key 只需在网页面板中填写一次
+- **本地只做采集和脱敏**：电脑上的 `ctx` 不调用模型，上传前去除密码、Key 等内容，云端保存前再处理一次
+- **一行命令连接电脑**：在面板生成命令，复制到终端运行即可安装，之后自动更新
+- **不需要域名**：可以直接使用 Cloudflare 提供的 `workers.dev` 地址，也可以绑定自己的域名
 
 ## 截图
 
@@ -61,53 +61,53 @@ ContextCards 就是给这些 AI 共用的一个小档案库：你的设备、服
   </tr>
 </table>
 
-截图里是演示数据。
+截图中为演示数据。
 
 ## 部署
 
-先准备好：
+需要准备：
 
-- **Cloudflare 账号**，免费版就行。记得开两步验证，账号丢了档案也就丢了
-- **GitHub 账号**，一键部署会在你的 GitHub 里放一份代码副本
-- **一个模型的 API Key**，用便宜的就够，比如 `deepseek-chat`、`gemini-2.5-flash`、`gpt-5-mini`
+- **Cloudflare 账号**：免费版即可。建议开启两步验证，账号被盗意味着档案泄露
+- **GitHub 账号**：一键部署会在你的 GitHub 中创建一份代码副本
+- **模型 API Key**：低价模型即可，例如 `deepseek-chat`、`gemini-2.5-flash`、`gpt-5-mini`
 
 ### 方法一：一键部署（推荐）
 
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/itsmaige/contextcards)
 
-1. 点上面的按钮，登录 Cloudflare
-2. 设置页里：
-   - 「Git 帐户」点「新建 GitHub 连接」，允许 Cloudflare 在你的 GitHub 里建代码副本（只用授权一次）
+1. 点击上方按钮，登录 Cloudflare
+2. 在设置页中：
+   - 「Git 帐户」点「新建 GitHub 连接」，授权 Cloudflare 在你的 GitHub 中创建代码副本（只需一次）
    - 数据库（DB）和授权存储（OAUTH_KV）保持「新建」
-   - `ADMIN_PASSCODE` 填一个**至少 12 位**的管理口令，记到密码管理器里
-3. 点「创建并部署」，等一两分钟，会给你一个网址，长这样：`https://contextcards.你的名字.workers.dev`
-4. 打开网址，用管理口令登录，到「设置」里填模型接口和 API Key，点「测试模型连接」
+   - `ADMIN_PASSCODE` 填写**至少 12 位**的管理口令，并保存到密码管理器
+3. 点击「创建并部署」，一两分钟后会得到一个网址，例如`https://contextcards.你的名字.workers.dev`
+4. 打开网址，用管理口令登录，在「设置」中填写模型接口和 API Key，点击「测试模型连接」
 
 ### 方法二：命令行
 
-需要 Node.js 22.13 或更新版本。下载代码后，在项目目录里：
+需要 Node.js 22.13 或更新版本。下载代码后，在项目目录中运行：
 
 ```sh
 npm install
 npm run setup
 ```
 
-它会打开浏览器让你登录 Cloudflare，然后自动建数据库、部署、设管理口令。部署完同样去面板「设置」里填模型。
+命令会打开浏览器登录 Cloudflare，然后自动创建数据库、部署并设置管理口令。完成后同样在面板「设置」中填写模型。
 
 <details>
 <summary><b>没有域名 / 在国内访问</b></summary>
 
 <br>
 
-没有域名也能用，直接用 Cloudflare 给的 `workers.dev` 地址。不过在国内，这个地址经常连不上：
+没有域名也可以使用 Cloudflare 提供的 `workers.dev` 地址，但在中国大陆经常无法直连：
 
 | | 影响 |
 | --- | --- |
-| 手机、网页上的 ChatGPT / Claude | 没影响，是它们的海外服务器在连 |
-| 电脑上的 AI 工具和 `ctx` | 要开代理的 TUN / 全局模式，或者连接时加 `--proxy` |
-| 浏览器打开面板 | 要开代理 |
+| 手机、网页上的 ChatGPT / Claude | 不受影响（由它们的海外服务器连接） |
+| 电脑上的 AI 工具和 `ctx` | 需要开启代理的 TUN / 全局模式，或连接时加 `--proxy` |
+| 浏览器打开面板 | 需要开启代理 |
 
-不想折腾代理，就买个便宜域名（Cloudflare 上就能买），绑上去。
+如果不想依赖代理，可以购买一个域名（Cloudflare 上即可购买）并绑定。
 </details>
 
 <details>
@@ -115,73 +115,73 @@ npm run setup
 
 <br>
 
-1. 域名要在部署 ContextCards 的同一个 Cloudflare 账号里
+1. 域名需要托管在部署 ContextCards 的同一个 Cloudflare 账号中
 2. Cloudflare 后台 →「Workers 和 Pages」→ 点开 `contextcards` → 顶部「域」→「添加域名」
-3. 填个子域名，比如 `ctx.example.com`，保存。几分钟后生效，证书自动配好
-4. 已经连上的电脑运行一次 `ctx set-url https://ctx.example.com`；手机上的连接器用新地址重新加一下
+3. 填写子域名，例如 `ctx.example.com`，保存。几分钟后生效，证书自动配置
+4. 已连接的电脑运行一次 `ctx set-url https://ctx.example.com`；手机上的连接器需要用新地址重新添加
 
-命令行部署的话，也可以直接 `npm run setup -- --domain ctx.example.com`。
+命令行部署时也可以直接运行 `npm run setup -- --domain ctx.example.com`。
 </details>
 
 ## 连接
 
 ### 电脑
 
-1. 面板 →「设备与连接」→ 填个设备名 →「生成连接命令」
-2. 复制命令，在那台电脑的终端里运行：
+1. 面板 →「设备与连接」→ 填写设备名称 →「生成连接命令」
+2. 在那台电脑的终端中运行生成的命令：
 
    ```sh
    curl -fsSL https://你的地址/install | sh -s -- --token cc_xxxxxxxx
    ```
 
-3. 它会问你几个问题（给哪些 AI 工具配上、要不要采集会话），按回车一路下去就行。装完重启一下正开着的 AI 工具
+3. 按提示选择要配置的 AI 工具、是否采集会话。完成后重启已打开的 AI 工具
 
-支持 macOS 和 Linux，Windows 请在 WSL 里跑。电脑上要先装 [Node.js](https://nodejs.org) 22.13 或更新版本。
+支持 macOS 和 Linux，Windows 请在 WSL 中运行。需要先安装 [Node.js](https://nodejs.org) 22.13 或更新版本。
 
 <details>
-<summary><b>这条命令具体干了啥</b></summary>
+<summary><b>这条命令做了什么</b></summary>
 
 <br>
 
-- 从你自己的服务器下载 `ctx`，装到 `~/.contextcards`
-- 给找到的 AI 工具写上 MCP 配置，并在它们的全局说明文件（`AGENTS.md`、`CLAUDE.md`、`GEMINI.md` 等）末尾加一小段，告诉 AI 什么时候查档案、什么时候提交。改动都包在标记里，`ctx disconnect` 能原样删掉
-- 开了会话采集的话，只采集**从现在起**的新会话，以前的不上传（想补传最近几天的，加 `--backfill-days 7`）
-- 装一个后台服务（macOS 用 launchd，Linux 用 systemd），每 6 小时还会顺便检查 `ctx` 有没有新版本
+- 从你自己的服务器下载 `ctx`，安装到 `~/.contextcards`
+- 为检测到的 AI 工具写入 MCP 配置，并在它们的全局说明文件（`AGENTS.md`、`CLAUDE.md`、`GEMINI.md` 等）末尾加一段说明，告诉 AI 何时查阅、何时提交。改动都包在标记内，`ctx disconnect` 可以原样移除
+- 开启会话采集后，只采集**此后**的新会话，已有会话不上传（需要补传最近几天的，加 `--backfill-days 7`）
+- 安装后台服务（macOS 用 launchd，Linux 用 systemd），并每 6 小时检查一次 `ctx` 新版本
 </details>
 
 <details>
-<summary><b>要走代理</b></summary>
+<summary><b>使用代理</b></summary>
 
 <br>
 
-下载用 `curl -x`，命令末尾再加 `--proxy`（端口按你的代理软件填）：
+下载时用 `curl -x`，并在命令末尾加 `--proxy`（端口按你的代理软件填写）：
 
 ```sh
 curl -x http://127.0.0.1:7890 -fsSL https://你的地址/install | sh -s -- --token cc_xxxxxxxx --proxy http://127.0.0.1:7890
 ```
 
-代理设置会存下来，后台服务也会用。
+代理设置会被保存，后台服务也会使用。
 </details>
 
 ### 手机、网页上的 ChatGPT / Claude
 
-在「连接器（Connectors）」里加一个自定义连接器，地址填 `https://你的地址/mcp`。会跳到授权页，输入管理口令，点「允许」。
+在「连接器（Connectors）」中添加自定义连接器，地址填 `https://你的地址/mcp`。跳转到授权页后，输入管理口令并点击「允许」。
 
-不支持连接器的 AI：面板里打开卡片，点「复制给 AI」，粘到对话框里。
+不支持连接器的 AI：在面板中打开卡片，点击「复制给 AI」，粘贴到对话框。
 
 ## 使用
 
-平时基本不用管。AI 需要的时候会自己查，改完东西会自己提交。你偶尔去面板看看「待确认」就行。
+日常无需手动操作：AI 需要时会自行查阅，修改后会自行提交。定期在面板查看「待确认」即可。
 
-| 想干嘛 | 在哪 |
+| 操作 | 位置 |
 | --- | --- |
-| 确认 AI 整理出来的修改 | 面板「待确认」：确认、改一下再确认，或者不要 |
-| 看、改、删卡片，回滚旧版本 | 面板「档案」→ 点开卡片 →「历史版本」 |
-| 导入已有的笔记（`.md` / `.txt`） | 面板「档案」→「导入资料」，整理结果先进待确认 |
-| 处理失败了重试 | 面板「最近变更」 |
-| 某台电脑丢了 | 面板「设备与连接」→「作废令牌」 |
-| 换模型、关掉自动生效 | 面板「设置」 |
-| 某个目录不想被采集 | `ctx ignore <目录>` |
+| 确认整理出的修改 | 面板「待确认」 |
+| 查看、编辑、删除卡片，回滚旧版本 | 面板「档案」→ 点开卡片 →「历史版本」 |
+| 导入已有笔记（`.md` / `.txt`） | 面板「档案」→「导入资料」 |
+| 重试处理失败的条目 | 面板「最近变更」 |
+| 停用某台电脑 | 面板「设备与连接」→「作废令牌」 |
+| 更换模型、关闭自动生效 | 面板「设置」 |
+| 排除某个目录 | `ctx ignore <目录>` |
 
 <details>
 <summary><b>ctx 命令一览</b></summary>
@@ -190,45 +190,45 @@ curl -x http://127.0.0.1:7890 -fsSL https://你的地址/install | sh -s -- --to
 
 ```
 ctx status                          连接和采集状态
-ctx collect --dry-run               看看会上传什么（不真传）
+ctx collect --dry-run               显示将要上传的内容（不上传）
 ctx note "说明" [--slug infra/xxx]   手动提交一条变更
 ctx list [关键词] / ctx show <编号>   查看档案
 ctx ignore <目录>                    这个目录下的会话不再采集
 ctx adapters enable hermes          开启 Hermes 会话采集（默认关）
-ctx set-url <新地址>                 服务器换地址后切过去
-ctx update                          立刻更新 ctx
-ctx disconnect                      删掉这台电脑上的全部配置和数据
+ctx set-url <新地址>                 服务器更换地址后切换
+ctx update                          立即更新 ctx
+ctx disconnect                      移除这台电脑上的全部配置和数据
 ```
 
-找不到 `ctx` 的话，用 `~/.contextcards/bin/ctx`。
+找不到 `ctx` 命令时，使用 `~/.contextcards/bin/ctx`。
 </details>
 
 <details>
-<summary><b>数据和安全</b></summary>
+<summary><b>数据与安全</b></summary>
 
 <br>
 
-- 卡片、历史版本、待确认都存在你自己账号的 D1 数据库里
-- API Key 加密后存，密钥从管理口令算出来。**改了管理口令，要回「设置」重新填一次 API Key**
-- 管理口令输错 10 次锁 10 分钟
-- 设备令牌数据库里只存哈希，明文只在生成时显示一次
-- 脱敏能认出常见的 Key、Token、私钥、URL 里的密码、`password=`、「密码：xxx」这类写法，但认不全所有写法。**别指望它保护明文密码**，密码最好放密码管理器，聊天里只说条目名
-- 脱敏后的会话片段和卡片内容会发给你在「设置」里填的模型服务商
+- 卡片、历史版本和待确认内容存放在你自己账号的 D1 数据库中
+- API Key 加密保存，密钥由管理口令派生。**修改管理口令后，需要在「设置」中重新填写 API Key**
+- 管理口令输错 10 次后锁定 10 分钟
+- 设备令牌在数据库中只存哈希，明文只在生成时显示一次
+- 脱敏可识别常见的 Key、Token、私钥、URL 中的密码、`password=`、「密码：xxx」等写法，但无法覆盖所有情况。**请不要依赖它保护明文密码**，密码建议存放在密码管理器中，对话里只提条目名
+- 脱敏后的会话片段和卡片内容会发送给你在「设置」中填写的模型服务商
 </details>
 
 ## 更新
 
-- **一键部署的**：在你 GitHub 里那份副本仓库里运行 `git pull https://github.com/itsmaige/contextcards main && git push`，Cloudflare 会自动重新部署
-- **命令行部署的**：`git pull && npm install && npm run deploy`
-- **电脑上的 `ctx`**：服务器更新后它会自己跟上，急的话运行 `ctx update`
+- **一键部署**：在你 GitHub 中的副本仓库里运行 `git pull https://github.com/itsmaige/contextcards main && git push`，Cloudflare 会自动重新部署
+- **命令行部署**：`git pull && npm install && npm run deploy`
+- **电脑上的 `ctx`**：服务器更新后自动跟进，也可以手动运行 `ctx update`
 
 ## 卸载
 
-- **电脑**：运行 `ctx disconnect`，配置、后台服务、本地数据都会删掉
-- **云端**：Cloudflare 后台删掉 Worker `contextcards`、D1 数据库 `contextcards`，以及名字以 `contextcards` 开头的 KV
+- **电脑**：运行 `ctx disconnect`，会移除配置、后台服务和本地数据
+- **云端**：在 Cloudflare 后台删除 Worker `contextcards`、D1 数据库 `contextcards`，以及名字以 `contextcards` 开头的 KV
 
 <details>
-<summary><b>用命令删云端</b></summary>
+<summary><b>用命令删除云端资源</b></summary>
 
 <br>
 
@@ -245,21 +245,21 @@ npx wrangler kv namespace delete --namespace-id <KV 的 ID>
 | | |
 | --- | --- |
 | 自动配置 | Codex、Claude Code、Gemini CLI、Antigravity、OpenCode、Cursor |
-| 会话采集 | Codex、Claude Code、Antigravity 默认开；Hermes 默认关 |
+| 会话采集 | Codex、Claude Code、Antigravity 默认开启；Hermes 默认关闭 |
 | 连接器 | ChatGPT、Claude（手机和网页） |
-| 电脑系统 | macOS、Linux；Windows 用 WSL |
-| 需要 | Node.js 22.13+（只有电脑上的 `ctx` 要） |
-| 免费额度 | 个人用远到不了 Cloudflare 免费版上限；模型费用看你选的服务，便宜模型一个月几块钱 |
+| 电脑系统 | macOS、Linux；Windows 需使用 WSL |
+| 运行环境 | Node.js 22.13+（仅电脑上的 `ctx` 需要） |
+| 费用 | 个人使用远低于 Cloudflare 免费版上限；模型费用取决于所选服务，低价模型每月通常几元 |
 
 ## 目录结构
 
 ```
 src/          Cloudflare Worker：API、MCP、OAuth、整理队列、面板
 migrations/   D1 建表脚本
-cli/          电脑上的 ctx（纯 Node.js，没有依赖，打包进 Worker，由 /install 分发）
+cli/          电脑上的 ctx（纯 Node.js，无依赖，打包进 Worker，由 /install 分发）
 scripts/      部署、打包、端到端测试
 test/         单元测试
-docs/         README 用的图
+docs/         README 图片
 ```
 
 <details>
@@ -270,10 +270,10 @@ docs/         README 用的图
 ```sh
 npm install
 npm run test:all    # 单元测试 + 类型检查 + 端到端测试（用模拟模型）
-npm run dev         # 本地跑 Worker，需要在 .dev.vars 里写 ADMIN_PASSCODE=...
+npm run dev         # 本地运行 Worker，需要在 .dev.vars 中写 ADMIN_PASSCODE=...
 ```
 
-整理档案用的提示词在 `src/prompts.ts`。
+整理档案的提示词在 `src/prompts.ts`。
 </details>
 
 ## English
