@@ -1,0 +1,22 @@
+name: ContextCards
+description: Organizes a ContextCards archive repository with your own model (OpenAI-compatible API).
+author: itsmaige
+inputs:
+  task:
+    description: "organize (default) or test"
+    required: false
+    default: organize
+  api-key:
+    description: API key of the model. Leave empty to use GitHub Models (free tier, for trying out).
+    required: false
+    default: ""
+  github-token:
+    description: Token used to push changes and open pull requests.
+    required: false
+    default: ${{ github.token }}
+runs:
+  using: node24
+  main: dist/action.mjs
+branding:
+  icon: book-open
+  color: blue

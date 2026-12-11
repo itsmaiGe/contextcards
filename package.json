@@ -1,46 +1,23 @@
 {
-  "name": "contextcards-server",
-  "version": "0.5.0",
+  "name": "contextcards",
+  "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "ContextCards server: a personal context library for AI tools, running on Cloudflare Workers.",
+  "description": "ContextCards: a personal context library for AI tools, kept in your own private GitHub repository.",
   "license": "MIT",
-  "scripts": {
-    "dev": "node scripts/build-cli-bundle.mjs && wrangler dev",
-    "deploy": "node scripts/deploy.mjs",
-    "setup": "node scripts/setup-cloudflare.mjs",
-    "test": "node scripts/build-cli-bundle.mjs && vitest run",
-    "typecheck": "node scripts/build-cli-bundle.mjs && tsc -p tsconfig.json --noEmit",
-    "e2e": "node scripts/e2e.mjs",
-    "test:all": "npm test && npm run typecheck && node scripts/e2e.mjs"
+  "engines": {
+    "node": ">=22.13"
   },
-  "dependencies": {
-    "@cloudflare/workers-oauth-provider": "^1.4.2",
-    "@modelcontextprotocol/server": "^2.5.0",
-    "zod": "^4.2.0"
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node scripts/build.mjs && vitest run",
+    "e2e": "node scripts/e2e.mjs",
+    "test:all": "npm test && node scripts/e2e.mjs"
   },
   "devDependencies": {
-    "@cloudflare/workers-types": "^5.20261209.1",
-    "@modelcontextprotocol/client": "^2.5.0",
-    "typescript": "^7.0.2",
-    "vitest": "^5.1.2",
-    "wrangler": "^4.173.1"
-  },
-  "allowScripts": {
-    "esbuild@0.28.2": true,
-    "workerd@1.20261208.1": true
-  },
-  "cloudflare": {
-    "bindings": {
-      "ADMIN_PASSCODE": {
-        "description": "网页面板的管理口令，**至少 12 位**，自己设一个并存进密码管理器。登录面板、手机端授权都用它；它也用来加密你在面板里填写的模型 API Key。"
-      },
-      "DB": {
-        "description": "存放档案、版本记录和设置的数据库。保持默认即可。"
-      },
-      "OAUTH_KV": {
-        "description": "存放手机 / 网页 AI 连接器的授权信息。保持默认即可。"
-      }
-    }
+    "blakejs": "^1.2.1",
+    "esbuild": "^0.28.2",
+    "tweetnacl": "^1.0.3",
+    "vitest": "^5.1.2"
   }
 }

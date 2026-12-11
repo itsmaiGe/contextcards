@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { redact, REDACTED } from "../cli/src/redact.mjs";
+import { redact, REDACTED } from "../src/shared/redact.mjs";
 import { F, pem } from "./fixtures.mjs";
 
 const cases = [

@@ -1,0 +1,44 @@
+# ContextCards: organizes what your AI tools submit into cards.
+# The logic lives in https://github.com/itsmaige/contextcards (action.yml); @v1 picks up fixes automatically.
+name: ContextCards
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "inbox/**"
+      - "cards/**"
+      - "contextcards.json"
+      - ".contextcards/devices/**"
+  pull_request:
+    types: [closed]
+  workflow_dispatch:
+    inputs:
+      task:
+        description: "organize（整理收件箱）或 test（测试模型）"
+        required: false
+        default: organize
+  schedule:
+    - cron: "17 3 * * *"
+
+permissions:
+  contents: write
+  pull-requests: write
+  models: read
+
+concurrency:
+  group: contextcards
+  cancel-in-progress: false
+
+jobs:
+  organize:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: main
+      - uses: itsmaige/contextcards@v1
+        with:
+          task: ${{ inputs.task || 'organize' }}
+          api-key: ${{ secrets.CONTEXTCARDS_API_KEY }}

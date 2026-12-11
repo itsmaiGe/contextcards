@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { dehydrate } from "../cli/src/dehydrate.mjs";
+import { dehydrate } from "../src/cli/dehydrate.mjs";
 import { F } from "./fixtures.mjs";
 
 describe("dehydrate", () => {

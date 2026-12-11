@@ -2,10 +2,10 @@ import { describe, it, expect, beforeEach } from "vitest";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { codex } from "../cli/src/adapters/codex.mjs";
-import { claudeCode } from "../cli/src/adapters/claude-code.mjs";
-import { antigravity } from "../cli/src/adapters/antigravity.mjs";
-import { hermes } from "../cli/src/adapters/hermes.mjs";
+import { codex } from "../src/cli/adapters/codex.mjs";
+import { claudeCode } from "../src/cli/adapters/claude-code.mjs";
+import { antigravity } from "../src/cli/adapters/antigravity.mjs";
+import { hermes } from "../src/cli/adapters/hermes.mjs";
 
 let tmp;
 beforeEach(() => {
