@@ -8,8 +8,6 @@ export class LlmError extends Error {
   }
 }
 
-export const GITHUB_MODELS = { base_url: "https://models.github.ai/inference", name: "openai/gpt-4.1" };
-
 /** Extract the first JSON object from a model reply (tolerates code fences and prose). */
 export function extractJson(text) {
   const t = String(text).trim().replace(/^```(?:json)?\s*/i, "").replace(/```\s*$/, "");
@@ -30,7 +28,7 @@ export function extractJson(text) {
  * model: { base_url, name, api_key }
  */
 export async function chatJson(model, system, user, { maxTokens = 4096, timeoutMs = 120_000, fetchImpl = fetch } = {}) {
-  if (!model?.api_key) throw new LlmError("还没有填写 API Key", false);
+  if (!model?.api_key) throw new LlmError("还没有填写 API Key（在电脑上运行 ctx model 填写）", false);
   const url = `${String(model.base_url).replace(/\/+$/, "")}/chat/completions`;
   const base = {
     model: model.name,

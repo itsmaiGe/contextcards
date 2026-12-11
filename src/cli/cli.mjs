@@ -14,6 +14,7 @@ import { envProxy, reexecWithProxy } from "./net.mjs";
 import { deleteFile, getFile, gh } from "./github.mjs";
 import { flushOutbox, getCards, listCards, submitNote } from "./archive.mjs";
 import { serveMcp } from "./mcp.mjs";
+import { fmtTime } from "../action/readme.mjs";
 import { connectTools, modelStep, runSetup } from "./setup.mjs";
 import { bold, dim, green, info, interactive, ok, red, warn, yellow } from "./ui.mjs";
 
@@ -109,7 +110,7 @@ async function cmdStatus() {
     console.log(`  ${dim("·")} ④ 手机（可选）：在 ChatGPT 或 Claude 里打开 GitHub 连接，选择 ${cfg.repo}`);
     console.log(`\n${bold("档案")}　${cards.length} 份`);
     console.log(`${bold("待确认")}　${pending.length ? `${pending.length} 个修改提议：https://github.com/${cfg.repo}/pulls` : "没有"}`);
-    if (status.last_run?.at) console.log(`${bold("最近整理")}　${status.last_run.at.slice(0, 16).replace("T", " ")} UTC　${status.last_run.error ? red(status.last_run.error) : status.last_run.summary || ""}`);
+    if (status.last_run?.at) console.log(`${bold("最近整理")}　${fmtTime(status.last_run.at, Intl.DateTimeFormat().resolvedOptions().timeZone)}　${status.last_run.error ? red(status.last_run.error) : status.last_run.summary || ""}`);
     if (status.pr_error) warn(`无法创建修改提议：${status.pr_error}（运行一次 ctx setup 可以修复）`);
   }
   const st = loadState();

@@ -1,5 +1,5 @@
 // Deterministic secret redaction. Shared by the local collector (before upload)
-// and the cloud worker (before anything is stored). Pure JS, no dependencies.
+// and the GitHub Action (before anything is stored). Pure JS, no dependencies.
 
 export const REDACTED = "[REDACTED]";
 const PRIVATE_KEY_MARK = "[REDACTED " + "PRIVATE" + " KEY]";

@@ -22,7 +22,7 @@ async function main() {
     event: process.env.GITHUB_EVENT_NAME,
     payload,
     config,
-    model: pickModel(config, apiKey, token),
+    model: pickModel(config, apiKey),
     api: makeApi(token),
   });
 }

@@ -6,7 +6,6 @@ import { TEST_SYSTEM, TEST_USER } from "../shared/prompts.mjs";
 import { DEFAULT_CONFIG, loadConfig, saveConfig } from "./config.mjs";
 import { initCursors } from "./collect.mjs";
 import {
-  deleteSecret,
   dispatch,
   finishDeviceLogin,
   getFile,
@@ -108,7 +107,7 @@ async function readStatus(cfg) {
   }
 }
 
-/** Model settings. Returns { name, free, cloudOk }. */
+/** Model settings. Returns { name, cloudOk }. */
 export async function modelStep(cfg, args, { yes = false, force = false } = {}) {
   const rc = await readRepoConfig(cfg);
   const has = await secretExists(cfg.token, cfg.repo);
@@ -119,21 +118,19 @@ export async function modelStep(cfg, args, { yes = false, force = false } = {}) 
     if (!yes) change = await confirm("  要更换模型吗？", false);
   }
   let model = { ...rc.model };
-  let free = !has && !change;
   if (change) {
     if (!yes) info(dim("支持任何 OpenAI 兼容接口，例如 DeepSeek、OpenRouter、硅基流动、自建的中转。"));
     let key = "";
     for (let tries = 0; ; tries++) {
       const base_url = String(args["base-url"] || (yes ? model.base_url : await ask("  接口地址", model.base_url))).replace(/\/+$/, "");
       const name = String((typeof args.model === "string" && args.model) || (yes ? model.name : await ask("  模型名", model.name)));
-      key = envKey || (yes ? "" : await askHidden("  API Key（输入时不显示；直接回车则先用 GitHub 免费模型试用）："));
+      key = envKey || (yes ? "" : await askHidden("  API Key（输入时不显示）："));
       model = { base_url, name };
       if (!key) {
-        free = true;
-        warn("先用 GitHub 免费模型（openai/gpt-4.1）。它单次能读的内容较短，长会话效果会差一些；以后运行 ctx model 可以换成自己的。");
-        break;
+        if (yes) throw new Error("需要模型的 API Key：交互运行 ctx setup，或用环境变量 CONTEXTCARDS_API_KEY 传入。");
+        warn("API Key 不能为空。整理档案要用你自己的模型。");
+        continue;
       }
-      free = false;
       process.stdout.write("  测试模型… ");
       try {
         await chatJson({ ...model, api_key: key }, TEST_SYSTEM, TEST_USER, { maxTokens: 300, timeoutMs: 60_000 });
@@ -147,19 +144,18 @@ export async function modelStep(cfg, args, { yes = false, force = false } = {}) 
         throw new Error("已取消，模型设置没有保存。");
       }
     }
-    if (free) await deleteSecret(cfg.token, cfg.repo);
-    else await setSecret(cfg.token, cfg.repo, key);
+    await setSecret(cfg.token, cfg.repo, key);
     const next = { ...rc.raw, model };
     if (!has) next.timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || next.timezone || "UTC";
     if (JSON.stringify(next) !== JSON.stringify(rc.raw)) {
       await putFile(cfg.token, cfg.repo, CONFIG_PATH, JSON.stringify(next, null, 2) + "\n", `设置模型：${model.name}`, rc.sha);
     }
-    ok(free ? "已保存（使用 GitHub 免费模型）" : "已保存。API Key 存在仓库的 Secrets 里，这台电脑上不保存。");
+    ok("已保存。API Key 存在仓库的 Secrets 里，这台电脑上不保存。");
   }
 
-  const shownName = free ? "openai/gpt-4.1（GitHub 免费模型）" : model.name;
+  const shownName = model.name;
   const status = await readStatus(cfg);
-  if (!change && status.model?.ok) return { name: shownName, free, cloudOk: true };
+  if (!change && status.model?.ok) return { name: shownName, cloudOk: true };
   info("在 GitHub 上实际运行一次测试（通常 30–60 秒）…");
   const since = Date.now();
   await dispatch(cfg.token, cfg.repo, "test");
@@ -168,11 +164,11 @@ export async function modelStep(cfg, args, { yes = false, force = false } = {}) 
   const after = await readStatus(cfg);
   if (run?.conclusion === "success" && after.model?.ok) {
     ok("GitHub 上测试通过");
-    return { name: shownName, free, cloudOk: true };
+    return { name: shownName, cloudOk: true };
   }
   if (!run) warn(`4 分钟内没有等到结果。可以稍后在 https://github.com/${cfg.repo}/actions 查看。`);
   else warn(`GitHub 上测试没有通过：${after.model?.error || run.conclusion}。详情：${run.html_url}`);
-  return { name: shownName, free, cloudOk: false };
+  return { name: shownName, cloudOk: false };
 }
 
 async function registerDevice(cfg, version) {

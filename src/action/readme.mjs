@@ -61,7 +61,7 @@ export function renderSection({ repo, cards, devices, status, pending, failed, c
   const lines = [];
   if (pending?.length) lines.push(`- **待确认**：${pending.length} 个修改提议，[去查看](${repoUrl}/pulls)。合并后生效，不需要的直接关闭。`);
   else lines.push(`- **待确认**：没有`);
-  if (status.model?.name) lines.push(`- **模型**：\`${status.model.name}\`${status.model.free ? "（GitHub 免费模型，适合试用）" : ""}`);
+  if (status.model?.name) lines.push(`- **模型**：\`${status.model.name}\``);
   if (status.last_run?.at) {
     const r = status.last_run;
     lines.push(`- **最近整理**：${t(r.at)}，${r.error ? `出错：${cell(r.error).slice(0, 200)}` : r.summary || "完成"}`);

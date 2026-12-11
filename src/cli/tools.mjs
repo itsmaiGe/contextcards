@@ -15,9 +15,9 @@ const TOML_END = "# <<< contextcards";
 
 export const INSTRUCTION_BLOCK = `${MD_START}
 ## ContextCards（个人档案库）
-- 已连接 MCP 服务 \`contextcards\`，里面是主人的设备、网络、服务器、服务、项目和工作偏好的当前状态档案。
-- 任务涉及上述对象时，先用 \`list_cards\` / \`get_cards\` 读取相关档案，不要让主人重复交代背景。
-- 改动了上述对象的状态，或主人说明了新的长期偏好后，调用 \`submit_update\` 提交最终结果（只写现状，不写过程；不写密码、token 等凭据，只写存放位置）。
+- 已连接 MCP 服务 \`contextcards\`，里面是用户的设备、网络、服务器、服务、项目和工作偏好的当前状态档案。
+- 任务涉及上述对象时，先用 \`list_cards\` / \`get_cards\` 读取相关档案，不要让用户重复交代背景。
+- 改动了上述对象的状态，或用户说明了新的长期偏好后，调用 \`submit_update\` 提交最终结果（只写现状，不写过程；不写密码、token 等凭据，只写存放位置）。
 ${MD_END}`;
 
 const p = (...parts) => path.join(home(), ...parts);

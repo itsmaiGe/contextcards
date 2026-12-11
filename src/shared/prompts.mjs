@@ -76,7 +76,7 @@ ${h.todo}
    Inside sections you may use level-3 headings, lists and tables. Do not add a level-1 title; the title is stored separately.
 10. body_md must be at most ${maxChars} characters. If it would be longer, compress wording first and drop the least important details last.
 11. Write in ${language}. Keep proper nouns, commands, paths and identifiers as they are.
-12. title: short noun phrase. summary: one line, at most 80 characters, saying what the card covers and the key facts. tags: 3–8 lowercase keywords.
+12. title: short noun phrase in ${language} (keep brand and model names as they are). summary: one line in ${language}, at most 80 characters, saying what the card covers and the key facts. tags: 3–8 lowercase keywords. When updating an existing card, keep its title unless the subject itself changed.
 13. If the input changes nothing in this card, reply {"no_change": true}.
 
 Reply with JSON only:

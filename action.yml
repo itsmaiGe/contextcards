@@ -7,7 +7,7 @@ inputs:
     required: false
     default: organize
   api-key:
-    description: API key of the model. Leave empty to use GitHub Models (free tier, for trying out).
+    description: API key of the model (OpenAI-compatible). Set by `ctx setup` as the CONTEXTCARDS_API_KEY secret.
     required: false
     default: ""
   github-token:

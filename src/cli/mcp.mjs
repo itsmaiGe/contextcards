@@ -5,15 +5,15 @@ import { getCards, listCards, submitNote } from "./archive.mjs";
 
 const SUPPORTED = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
 
-export const INSTRUCTIONS = `这是主人的个人档案库（ContextCards），记录设备、网络、服务器、服务、项目和工作偏好的当前状态。
-- 任务涉及这些对象时，先用 list_cards 查目录，再用 get_cards 读全文，不要让主人重复交代背景。
-- 改动了它们的状态，或主人说明了新的长期偏好后，用 submit_update 提交最终结果：只写现状，不写过程；不写密码、token 等凭据，只写存放位置。`;
+export const INSTRUCTIONS = `这是用户的个人档案库（ContextCards），记录设备、网络、服务器、服务、项目和工作偏好的当前状态。
+- 任务涉及这些对象时，先用 list_cards 查目录，再用 get_cards 读全文，不要让用户重复交代背景。
+- 改动了它们的状态，或用户说明了新的长期偏好后，用 submit_update 提交最终结果：只写现状，不写过程；不写密码、token 等凭据，只写存放位置。`;
 
 export const TOOL_DEFS = [
   {
     name: "list_cards",
     title: "列出档案",
-    description: "列出主人的档案目录（设备、服务器、服务、项目、偏好）。每行包含档案编号 slug、标题和简介。可按关键词或分类过滤。读取全文请用 get_cards。",
+    description: "列出用户的档案目录（设备、服务器、服务、项目、偏好）。每行包含档案编号 slug、标题和简介。可按关键词或分类过滤。读取全文请用 get_cards。",
     inputSchema: {
       type: "object",
       properties: {
@@ -38,7 +38,7 @@ export const TOOL_DEFS = [
     name: "submit_update",
     title: "提交变更",
     description:
-      "在你改动了主人的设备、服务器、服务、项目的状态，或主人说明了新的长期偏好之后调用。用几行文字写清最终结果与现状（是什么、在哪、怎么用、不能做什么），不写过程，不写任何密码、token、密钥。提交后会自动合并进对应档案。",
+      "在你改动了用户的设备、服务器、服务、项目的状态，或用户说明了新的长期偏好之后调用。用几行文字写清最终结果与现状（是什么、在哪、怎么用、不能做什么），不写过程，不写任何密码、token、密钥。提交后会自动合并进对应档案。",
     inputSchema: {
       type: "object",
       properties: {

@@ -3439,9 +3439,9 @@ var TOML_START = "# >>> contextcards (managed by `ctx setup`; remove with `ctx d
 var TOML_END = "# <<< contextcards";
 var INSTRUCTION_BLOCK = `${MD_START}
 ## ContextCards\uFF08\u4E2A\u4EBA\u6863\u6848\u5E93\uFF09
-- \u5DF2\u8FDE\u63A5 MCP \u670D\u52A1 \`contextcards\`\uFF0C\u91CC\u9762\u662F\u4E3B\u4EBA\u7684\u8BBE\u5907\u3001\u7F51\u7EDC\u3001\u670D\u52A1\u5668\u3001\u670D\u52A1\u3001\u9879\u76EE\u548C\u5DE5\u4F5C\u504F\u597D\u7684\u5F53\u524D\u72B6\u6001\u6863\u6848\u3002
-- \u4EFB\u52A1\u6D89\u53CA\u4E0A\u8FF0\u5BF9\u8C61\u65F6\uFF0C\u5148\u7528 \`list_cards\` / \`get_cards\` \u8BFB\u53D6\u76F8\u5173\u6863\u6848\uFF0C\u4E0D\u8981\u8BA9\u4E3B\u4EBA\u91CD\u590D\u4EA4\u4EE3\u80CC\u666F\u3002
-- \u6539\u52A8\u4E86\u4E0A\u8FF0\u5BF9\u8C61\u7684\u72B6\u6001\uFF0C\u6216\u4E3B\u4EBA\u8BF4\u660E\u4E86\u65B0\u7684\u957F\u671F\u504F\u597D\u540E\uFF0C\u8C03\u7528 \`submit_update\` \u63D0\u4EA4\u6700\u7EC8\u7ED3\u679C\uFF08\u53EA\u5199\u73B0\u72B6\uFF0C\u4E0D\u5199\u8FC7\u7A0B\uFF1B\u4E0D\u5199\u5BC6\u7801\u3001token \u7B49\u51ED\u636E\uFF0C\u53EA\u5199\u5B58\u653E\u4F4D\u7F6E\uFF09\u3002
+- \u5DF2\u8FDE\u63A5 MCP \u670D\u52A1 \`contextcards\`\uFF0C\u91CC\u9762\u662F\u7528\u6237\u7684\u8BBE\u5907\u3001\u7F51\u7EDC\u3001\u670D\u52A1\u5668\u3001\u670D\u52A1\u3001\u9879\u76EE\u548C\u5DE5\u4F5C\u504F\u597D\u7684\u5F53\u524D\u72B6\u6001\u6863\u6848\u3002
+- \u4EFB\u52A1\u6D89\u53CA\u4E0A\u8FF0\u5BF9\u8C61\u65F6\uFF0C\u5148\u7528 \`list_cards\` / \`get_cards\` \u8BFB\u53D6\u76F8\u5173\u6863\u6848\uFF0C\u4E0D\u8981\u8BA9\u7528\u6237\u91CD\u590D\u4EA4\u4EE3\u80CC\u666F\u3002
+- \u6539\u52A8\u4E86\u4E0A\u8FF0\u5BF9\u8C61\u7684\u72B6\u6001\uFF0C\u6216\u7528\u6237\u8BF4\u660E\u4E86\u65B0\u7684\u957F\u671F\u504F\u597D\u540E\uFF0C\u8C03\u7528 \`submit_update\` \u63D0\u4EA4\u6700\u7EC8\u7ED3\u679C\uFF08\u53EA\u5199\u73B0\u72B6\uFF0C\u4E0D\u5199\u8FC7\u7A0B\uFF1B\u4E0D\u5199\u5BC6\u7801\u3001token \u7B49\u51ED\u636E\uFF0C\u53EA\u5199\u5B58\u653E\u4F4D\u7F6E\uFF09\u3002
 ${MD_END}`;
 var p = (...parts) => path3.join(home(), ...parts);
 var exists = (f) => fs3.existsSync(f);
@@ -4190,7 +4190,7 @@ async function gh(token, method, path14, { body, raw = false, allow404 = false, 
 async function startDeviceLogin() {
   const res = await request(
     `${WEB()}/login/device/code`,
-    { method: "POST", headers: { accept: "application/json", "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ client_id: APP.clientId }) },
+    { method: "POST", headers: { accept: "application/json", "content-type": "application/x-www-form-urlencoded", "user-agent": "contextcards-ctx" }, body: new URLSearchParams({ client_id: APP.clientId }) },
     "\u767B\u5F55"
   );
   const d = await res.json().catch(() => ({}));
@@ -4206,7 +4206,7 @@ async function finishDeviceLogin(d, { sleep: sleep2 = (ms) => new Promise((r) =>
       `${WEB()}/login/oauth/access_token`,
       {
         method: "POST",
-        headers: { accept: "application/json", "content-type": "application/x-www-form-urlencoded" },
+        headers: { accept: "application/json", "content-type": "application/x-www-form-urlencoded", "user-agent": "contextcards-ctx" },
         body: new URLSearchParams({ client_id: APP.clientId, device_code: d.device_code, grant_type: "urn:ietf:params:oauth:grant-type:device_code" })
       },
       "\u767B\u5F55"
@@ -4289,9 +4289,6 @@ async function secretExists(token, repo, name = SECRET_NAME) {
 async function setSecret(token, repo, value, name = SECRET_NAME) {
   const pk = await gh(token, "GET", `/repos/${repo}/actions/secrets/public-key`);
   await gh(token, "PUT", `/repos/${repo}/actions/secrets/${name}`, { body: { encrypted_value: encryptSecret(value, pk.key), key_id: pk.key_id } });
-}
-async function deleteSecret(token, repo, name = SECRET_NAME) {
-  await gh(token, "DELETE", `/repos/${repo}/actions/secrets/${name}`, { allow404: true });
 }
 async function dispatch(token, repo, task) {
   await gh(token, "POST", `/repos/${repo}/actions/workflows/${WORKFLOW_FILE}/dispatches`, { body: { ref: "main", inputs: { task } } });
@@ -4674,14 +4671,14 @@ function reexecWithProxy(proxy) {
 // src/cli/mcp.mjs
 import readline from "node:readline";
 var SUPPORTED = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
-var INSTRUCTIONS = `\u8FD9\u662F\u4E3B\u4EBA\u7684\u4E2A\u4EBA\u6863\u6848\u5E93\uFF08ContextCards\uFF09\uFF0C\u8BB0\u5F55\u8BBE\u5907\u3001\u7F51\u7EDC\u3001\u670D\u52A1\u5668\u3001\u670D\u52A1\u3001\u9879\u76EE\u548C\u5DE5\u4F5C\u504F\u597D\u7684\u5F53\u524D\u72B6\u6001\u3002
-- \u4EFB\u52A1\u6D89\u53CA\u8FD9\u4E9B\u5BF9\u8C61\u65F6\uFF0C\u5148\u7528 list_cards \u67E5\u76EE\u5F55\uFF0C\u518D\u7528 get_cards \u8BFB\u5168\u6587\uFF0C\u4E0D\u8981\u8BA9\u4E3B\u4EBA\u91CD\u590D\u4EA4\u4EE3\u80CC\u666F\u3002
-- \u6539\u52A8\u4E86\u5B83\u4EEC\u7684\u72B6\u6001\uFF0C\u6216\u4E3B\u4EBA\u8BF4\u660E\u4E86\u65B0\u7684\u957F\u671F\u504F\u597D\u540E\uFF0C\u7528 submit_update \u63D0\u4EA4\u6700\u7EC8\u7ED3\u679C\uFF1A\u53EA\u5199\u73B0\u72B6\uFF0C\u4E0D\u5199\u8FC7\u7A0B\uFF1B\u4E0D\u5199\u5BC6\u7801\u3001token \u7B49\u51ED\u636E\uFF0C\u53EA\u5199\u5B58\u653E\u4F4D\u7F6E\u3002`;
+var INSTRUCTIONS = `\u8FD9\u662F\u7528\u6237\u7684\u4E2A\u4EBA\u6863\u6848\u5E93\uFF08ContextCards\uFF09\uFF0C\u8BB0\u5F55\u8BBE\u5907\u3001\u7F51\u7EDC\u3001\u670D\u52A1\u5668\u3001\u670D\u52A1\u3001\u9879\u76EE\u548C\u5DE5\u4F5C\u504F\u597D\u7684\u5F53\u524D\u72B6\u6001\u3002
+- \u4EFB\u52A1\u6D89\u53CA\u8FD9\u4E9B\u5BF9\u8C61\u65F6\uFF0C\u5148\u7528 list_cards \u67E5\u76EE\u5F55\uFF0C\u518D\u7528 get_cards \u8BFB\u5168\u6587\uFF0C\u4E0D\u8981\u8BA9\u7528\u6237\u91CD\u590D\u4EA4\u4EE3\u80CC\u666F\u3002
+- \u6539\u52A8\u4E86\u5B83\u4EEC\u7684\u72B6\u6001\uFF0C\u6216\u7528\u6237\u8BF4\u660E\u4E86\u65B0\u7684\u957F\u671F\u504F\u597D\u540E\uFF0C\u7528 submit_update \u63D0\u4EA4\u6700\u7EC8\u7ED3\u679C\uFF1A\u53EA\u5199\u73B0\u72B6\uFF0C\u4E0D\u5199\u8FC7\u7A0B\uFF1B\u4E0D\u5199\u5BC6\u7801\u3001token \u7B49\u51ED\u636E\uFF0C\u53EA\u5199\u5B58\u653E\u4F4D\u7F6E\u3002`;
 var TOOL_DEFS = [
   {
     name: "list_cards",
     title: "\u5217\u51FA\u6863\u6848",
-    description: "\u5217\u51FA\u4E3B\u4EBA\u7684\u6863\u6848\u76EE\u5F55\uFF08\u8BBE\u5907\u3001\u670D\u52A1\u5668\u3001\u670D\u52A1\u3001\u9879\u76EE\u3001\u504F\u597D\uFF09\u3002\u6BCF\u884C\u5305\u542B\u6863\u6848\u7F16\u53F7 slug\u3001\u6807\u9898\u548C\u7B80\u4ECB\u3002\u53EF\u6309\u5173\u952E\u8BCD\u6216\u5206\u7C7B\u8FC7\u6EE4\u3002\u8BFB\u53D6\u5168\u6587\u8BF7\u7528 get_cards\u3002",
+    description: "\u5217\u51FA\u7528\u6237\u7684\u6863\u6848\u76EE\u5F55\uFF08\u8BBE\u5907\u3001\u670D\u52A1\u5668\u3001\u670D\u52A1\u3001\u9879\u76EE\u3001\u504F\u597D\uFF09\u3002\u6BCF\u884C\u5305\u542B\u6863\u6848\u7F16\u53F7 slug\u3001\u6807\u9898\u548C\u7B80\u4ECB\u3002\u53EF\u6309\u5173\u952E\u8BCD\u6216\u5206\u7C7B\u8FC7\u6EE4\u3002\u8BFB\u53D6\u5168\u6587\u8BF7\u7528 get_cards\u3002",
     inputSchema: {
       type: "object",
       properties: {
@@ -4705,7 +4702,7 @@ var TOOL_DEFS = [
   {
     name: "submit_update",
     title: "\u63D0\u4EA4\u53D8\u66F4",
-    description: "\u5728\u4F60\u6539\u52A8\u4E86\u4E3B\u4EBA\u7684\u8BBE\u5907\u3001\u670D\u52A1\u5668\u3001\u670D\u52A1\u3001\u9879\u76EE\u7684\u72B6\u6001\uFF0C\u6216\u4E3B\u4EBA\u8BF4\u660E\u4E86\u65B0\u7684\u957F\u671F\u504F\u597D\u4E4B\u540E\u8C03\u7528\u3002\u7528\u51E0\u884C\u6587\u5B57\u5199\u6E05\u6700\u7EC8\u7ED3\u679C\u4E0E\u73B0\u72B6\uFF08\u662F\u4EC0\u4E48\u3001\u5728\u54EA\u3001\u600E\u4E48\u7528\u3001\u4E0D\u80FD\u505A\u4EC0\u4E48\uFF09\uFF0C\u4E0D\u5199\u8FC7\u7A0B\uFF0C\u4E0D\u5199\u4EFB\u4F55\u5BC6\u7801\u3001token\u3001\u5BC6\u94A5\u3002\u63D0\u4EA4\u540E\u4F1A\u81EA\u52A8\u5408\u5E76\u8FDB\u5BF9\u5E94\u6863\u6848\u3002",
+    description: "\u5728\u4F60\u6539\u52A8\u4E86\u7528\u6237\u7684\u8BBE\u5907\u3001\u670D\u52A1\u5668\u3001\u670D\u52A1\u3001\u9879\u76EE\u7684\u72B6\u6001\uFF0C\u6216\u7528\u6237\u8BF4\u660E\u4E86\u65B0\u7684\u957F\u671F\u504F\u597D\u4E4B\u540E\u8C03\u7528\u3002\u7528\u51E0\u884C\u6587\u5B57\u5199\u6E05\u6700\u7EC8\u7ED3\u679C\u4E0E\u73B0\u72B6\uFF08\u662F\u4EC0\u4E48\u3001\u5728\u54EA\u3001\u600E\u4E48\u7528\u3001\u4E0D\u80FD\u505A\u4EC0\u4E48\uFF09\uFF0C\u4E0D\u5199\u8FC7\u7A0B\uFF0C\u4E0D\u5199\u4EFB\u4F55\u5BC6\u7801\u3001token\u3001\u5BC6\u94A5\u3002\u63D0\u4EA4\u540E\u4F1A\u81EA\u52A8\u5408\u5E76\u8FDB\u5BF9\u5E94\u6863\u6848\u3002",
     inputSchema: {
       type: "object",
       properties: {
@@ -4788,6 +4785,21 @@ function serveMcp(loadCfg, version) {
   rl.on("close", () => process.exit(0));
 }
 
+// src/action/readme.mjs
+function fmtTime(iso, timeZone) {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  try {
+    const p2 = Object.fromEntries(
+      new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false }).formatToParts(d).map((x) => [x.type, x.value])
+    );
+    return `${p2.year}-${p2.month}-${p2.day} ${p2.hour === "24" ? "00" : p2.hour}:${p2.minute}`;
+  } catch {
+    return iso.slice(0, 16).replace("T", " ") + " UTC";
+  }
+}
+
 // src/cli/setup.mjs
 import os2 from "node:os";
 
@@ -4816,7 +4828,7 @@ function extractJson(text) {
   throw new LlmError("\u6A21\u578B\u8FD4\u56DE\u7684\u5185\u5BB9\u4E0D\u662F\u6709\u6548\u7684 JSON", true);
 }
 async function chatJson(model, system, user, { maxTokens = 4096, timeoutMs = 12e4, fetchImpl = fetch } = {}) {
-  if (!model?.api_key) throw new LlmError("\u8FD8\u6CA1\u6709\u586B\u5199 API Key", false);
+  if (!model?.api_key) throw new LlmError("\u8FD8\u6CA1\u6709\u586B\u5199 API Key\uFF08\u5728\u7535\u8111\u4E0A\u8FD0\u884C ctx model \u586B\u5199\uFF09", false);
   const url = `${String(model.base_url).replace(/\/+$/, "")}/chat/completions`;
   const base = {
     model: model.name,
@@ -4989,21 +5001,19 @@ async function modelStep(cfg, args, { yes = false, force = false } = {}) {
     if (!yes) change = await confirm("  \u8981\u66F4\u6362\u6A21\u578B\u5417\uFF1F", false);
   }
   let model = { ...rc.model };
-  let free = !has && !change;
   if (change) {
     if (!yes) info(dim("\u652F\u6301\u4EFB\u4F55 OpenAI \u517C\u5BB9\u63A5\u53E3\uFF0C\u4F8B\u5982 DeepSeek\u3001OpenRouter\u3001\u7845\u57FA\u6D41\u52A8\u3001\u81EA\u5EFA\u7684\u4E2D\u8F6C\u3002"));
     let key = "";
     for (let tries = 0; ; tries++) {
       const base_url = String(args["base-url"] || (yes ? model.base_url : await ask("  \u63A5\u53E3\u5730\u5740", model.base_url))).replace(/\/+$/, "");
       const name = String(typeof args.model === "string" && args.model || (yes ? model.name : await ask("  \u6A21\u578B\u540D", model.name)));
-      key = envKey || (yes ? "" : await askHidden("  API Key\uFF08\u8F93\u5165\u65F6\u4E0D\u663E\u793A\uFF1B\u76F4\u63A5\u56DE\u8F66\u5219\u5148\u7528 GitHub \u514D\u8D39\u6A21\u578B\u8BD5\u7528\uFF09\uFF1A"));
+      key = envKey || (yes ? "" : await askHidden("  API Key\uFF08\u8F93\u5165\u65F6\u4E0D\u663E\u793A\uFF09\uFF1A"));
       model = { base_url, name };
       if (!key) {
-        free = true;
-        warn("\u5148\u7528 GitHub \u514D\u8D39\u6A21\u578B\uFF08openai/gpt-4.1\uFF09\u3002\u5B83\u5355\u6B21\u80FD\u8BFB\u7684\u5185\u5BB9\u8F83\u77ED\uFF0C\u957F\u4F1A\u8BDD\u6548\u679C\u4F1A\u5DEE\u4E00\u4E9B\uFF1B\u4EE5\u540E\u8FD0\u884C ctx model \u53EF\u4EE5\u6362\u6210\u81EA\u5DF1\u7684\u3002");
-        break;
+        if (yes) throw new Error("\u9700\u8981\u6A21\u578B\u7684 API Key\uFF1A\u4EA4\u4E92\u8FD0\u884C ctx setup\uFF0C\u6216\u7528\u73AF\u5883\u53D8\u91CF CONTEXTCARDS_API_KEY \u4F20\u5165\u3002");
+        warn("API Key \u4E0D\u80FD\u4E3A\u7A7A\u3002\u6574\u7406\u6863\u6848\u8981\u7528\u4F60\u81EA\u5DF1\u7684\u6A21\u578B\u3002");
+        continue;
       }
-      free = false;
       process.stdout.write("  \u6D4B\u8BD5\u6A21\u578B\u2026 ");
       try {
         await chatJson({ ...model, api_key: key }, TEST_SYSTEM, TEST_USER, { maxTokens: 300, timeoutMs: 6e4 });
@@ -5017,18 +5027,17 @@ async function modelStep(cfg, args, { yes = false, force = false } = {}) {
         throw new Error("\u5DF2\u53D6\u6D88\uFF0C\u6A21\u578B\u8BBE\u7F6E\u6CA1\u6709\u4FDD\u5B58\u3002");
       }
     }
-    if (free) await deleteSecret(cfg.token, cfg.repo);
-    else await setSecret(cfg.token, cfg.repo, key);
+    await setSecret(cfg.token, cfg.repo, key);
     const next = { ...rc.raw, model };
     if (!has) next.timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || next.timezone || "UTC";
     if (JSON.stringify(next) !== JSON.stringify(rc.raw)) {
       await putFile(cfg.token, cfg.repo, CONFIG_PATH, JSON.stringify(next, null, 2) + "\n", `\u8BBE\u7F6E\u6A21\u578B\uFF1A${model.name}`, rc.sha);
     }
-    ok(free ? "\u5DF2\u4FDD\u5B58\uFF08\u4F7F\u7528 GitHub \u514D\u8D39\u6A21\u578B\uFF09" : "\u5DF2\u4FDD\u5B58\u3002API Key \u5B58\u5728\u4ED3\u5E93\u7684 Secrets \u91CC\uFF0C\u8FD9\u53F0\u7535\u8111\u4E0A\u4E0D\u4FDD\u5B58\u3002");
+    ok("\u5DF2\u4FDD\u5B58\u3002API Key \u5B58\u5728\u4ED3\u5E93\u7684 Secrets \u91CC\uFF0C\u8FD9\u53F0\u7535\u8111\u4E0A\u4E0D\u4FDD\u5B58\u3002");
   }
-  const shownName = free ? "openai/gpt-4.1\uFF08GitHub \u514D\u8D39\u6A21\u578B\uFF09" : model.name;
+  const shownName = model.name;
   const status = await readStatus(cfg);
-  if (!change && status.model?.ok) return { name: shownName, free, cloudOk: true };
+  if (!change && status.model?.ok) return { name: shownName, cloudOk: true };
   info("\u5728 GitHub \u4E0A\u5B9E\u9645\u8FD0\u884C\u4E00\u6B21\u6D4B\u8BD5\uFF08\u901A\u5E38 30\u201360 \u79D2\uFF09\u2026");
   const since = Date.now();
   await dispatch(cfg.token, cfg.repo, "test");
@@ -5037,11 +5046,11 @@ async function modelStep(cfg, args, { yes = false, force = false } = {}) {
   const after = await readStatus(cfg);
   if (run?.conclusion === "success" && after.model?.ok) {
     ok("GitHub \u4E0A\u6D4B\u8BD5\u901A\u8FC7");
-    return { name: shownName, free, cloudOk: true };
+    return { name: shownName, cloudOk: true };
   }
   if (!run) warn(`4 \u5206\u949F\u5185\u6CA1\u6709\u7B49\u5230\u7ED3\u679C\u3002\u53EF\u4EE5\u7A0D\u540E\u5728 https://github.com/${cfg.repo}/actions \u67E5\u770B\u3002`);
   else warn(`GitHub \u4E0A\u6D4B\u8BD5\u6CA1\u6709\u901A\u8FC7\uFF1A${after.model?.error || run.conclusion}\u3002\u8BE6\u60C5\uFF1A${run.html_url}`);
-  return { name: shownName, free, cloudOk: false };
+  return { name: shownName, cloudOk: false };
 }
 async function registerDevice(cfg, version) {
   const rel = `${DEVICES_DIR}/${fileSafe(cfg.device, "computer")}.json`;
@@ -5227,7 +5236,7 @@ ${bold("\u5F00\u59CB\u4F7F\u7528")}`);
     console.log(`
 ${bold("\u6863\u6848")}\u3000${cards.length} \u4EFD`);
     console.log(`${bold("\u5F85\u786E\u8BA4")}\u3000${pending.length ? `${pending.length} \u4E2A\u4FEE\u6539\u63D0\u8BAE\uFF1Ahttps://github.com/${cfg.repo}/pulls` : "\u6CA1\u6709"}`);
-    if (status.last_run?.at) console.log(`${bold("\u6700\u8FD1\u6574\u7406")}\u3000${status.last_run.at.slice(0, 16).replace("T", " ")} UTC\u3000${status.last_run.error ? red(status.last_run.error) : status.last_run.summary || ""}`);
+    if (status.last_run?.at) console.log(`${bold("\u6700\u8FD1\u6574\u7406")}\u3000${fmtTime(status.last_run.at, Intl.DateTimeFormat().resolvedOptions().timeZone)}\u3000${status.last_run.error ? red(status.last_run.error) : status.last_run.summary || ""}`);
     if (status.pr_error) warn(`\u65E0\u6CD5\u521B\u5EFA\u4FEE\u6539\u63D0\u8BAE\uFF1A${status.pr_error}\uFF08\u8FD0\u884C\u4E00\u6B21 ctx setup \u53EF\u4EE5\u4FEE\u590D\uFF09`);
   }
   const st = loadState();

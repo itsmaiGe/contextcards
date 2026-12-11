@@ -74,7 +74,7 @@ export async function gh(token, method, path, { body, raw = false, allow404 = fa
 export async function startDeviceLogin() {
   const res = await request(
     `${WEB()}/login/device/code`,
-    { method: "POST", headers: { accept: "application/json", "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ client_id: APP.clientId }) },
+    { method: "POST", headers: { accept: "application/json", "content-type": "application/x-www-form-urlencoded", "user-agent": "contextcards-ctx" }, body: new URLSearchParams({ client_id: APP.clientId }) },
     "登录",
   );
   const d = await res.json().catch(() => ({}));
@@ -91,7 +91,7 @@ export async function finishDeviceLogin(d, { sleep = (ms) => new Promise((r) => 
       `${WEB()}/login/oauth/access_token`,
       {
         method: "POST",
-        headers: { accept: "application/json", "content-type": "application/x-www-form-urlencoded" },
+        headers: { accept: "application/json", "content-type": "application/x-www-form-urlencoded", "user-agent": "contextcards-ctx" },
         body: new URLSearchParams({ client_id: APP.clientId, device_code: d.device_code, grant_type: "urn:ietf:params:oauth:grant-type:device_code" }),
       },
       "登录",

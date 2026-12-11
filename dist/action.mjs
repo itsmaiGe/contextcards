@@ -137,7 +137,6 @@ var LlmError = class extends Error {
     this.status = status;
   }
 };
-var GITHUB_MODELS = { base_url: "https://models.github.ai/inference", name: "openai/gpt-4.1" };
 function extractJson(text) {
   const t = String(text).trim().replace(/^```(?:json)?\s*/i, "").replace(/```\s*$/, "");
   try {
@@ -155,7 +154,7 @@ function extractJson(text) {
   throw new LlmError("\u6A21\u578B\u8FD4\u56DE\u7684\u5185\u5BB9\u4E0D\u662F\u6709\u6548\u7684 JSON", true);
 }
 async function chatJson(model, system, user, { maxTokens = 4096, timeoutMs = 12e4, fetchImpl = fetch } = {}) {
-  if (!model?.api_key) throw new LlmError("\u8FD8\u6CA1\u6709\u586B\u5199 API Key", false);
+  if (!model?.api_key) throw new LlmError("\u8FD8\u6CA1\u6709\u586B\u5199 API Key\uFF08\u5728\u7535\u8111\u4E0A\u8FD0\u884C ctx model \u586B\u5199\uFF09", false);
   const url = `${String(model.base_url).replace(/\/+$/, "")}/chat/completions`;
   const base = {
     model: model.name,
@@ -283,7 +282,7 @@ ${h.todo}
    Inside sections you may use level-3 headings, lists and tables. Do not add a level-1 title; the title is stored separately.
 10. body_md must be at most ${maxChars} characters. If it would be longer, compress wording first and drop the least important details last.
 11. Write in ${language}. Keep proper nouns, commands, paths and identifiers as they are.
-12. title: short noun phrase. summary: one line, at most 80 characters, saying what the card covers and the key facts. tags: 3\u20138 lowercase keywords.
+12. title: short noun phrase in ${language} (keep brand and model names as they are). summary: one line in ${language}, at most 80 characters, saying what the card covers and the key facts. tags: 3\u20138 lowercase keywords. When updating an existing card, keep its title unless the subject itself changed.
 13. If the input changes nothing in this card, reply {"no_change": true}.
 
 Reply with JSON only:
@@ -429,7 +428,7 @@ ${list.map((c) => `| [${cell(c.title)}](cards/${c.slug}.md) | ${cell(c.summary)}
   const lines = [];
   if (pending?.length) lines.push(`- **\u5F85\u786E\u8BA4**\uFF1A${pending.length} \u4E2A\u4FEE\u6539\u63D0\u8BAE\uFF0C[\u53BB\u67E5\u770B](${repoUrl}/pulls)\u3002\u5408\u5E76\u540E\u751F\u6548\uFF0C\u4E0D\u9700\u8981\u7684\u76F4\u63A5\u5173\u95ED\u3002`);
   else lines.push(`- **\u5F85\u786E\u8BA4**\uFF1A\u6CA1\u6709`);
-  if (status.model?.name) lines.push(`- **\u6A21\u578B**\uFF1A\`${status.model.name}\`${status.model.free ? "\uFF08GitHub \u514D\u8D39\u6A21\u578B\uFF0C\u9002\u5408\u8BD5\u7528\uFF09" : ""}`);
+  if (status.model?.name) lines.push(`- **\u6A21\u578B**\uFF1A\`${status.model.name}\``);
   if (status.last_run?.at) {
     const r = status.last_run;
     lines.push(`- **\u6700\u8FD1\u6574\u7406**\uFF1A${t(r.at)}\uFF0C${r.error ? `\u51FA\u9519\uFF1A${cell(r.error).slice(0, 200)}` : r.summary || "\u5B8C\u6210"}`);
@@ -600,12 +599,10 @@ var VERSION = "1.0.0";
 var MAX_ATTEMPTS = 5;
 var MAX_ITEMS = 20;
 var BUDGET_MS = 9 * 6e4;
-var FREE_INPUT_CHARS = 6e3;
 var BRANCH_PREFIX = "contextcards/";
 var KIND_LABEL = { create: "\u65B0\u5EFA", update: "\u4FEE\u6539", delete: "\u5220\u9664" };
-function pickModel(config, apiKey, githubToken) {
-  if (apiKey) return { base_url: config.model.base_url, name: config.model.name, api_key: apiKey, free: false };
-  return { ...GITHUB_MODELS, api_key: githubToken, free: true };
+function pickModel(config, apiKey) {
+  return { base_url: config.model.base_url, name: config.model.name, api_key: apiKey || "" };
 }
 function parseTargets(raw) {
   const list = Array.isArray(raw?.targets) ? raw.targets : [];
@@ -624,7 +621,7 @@ function parseTargets(raw) {
 }
 async function merge(ctx, card, target, item) {
   const { model, config, llm } = ctx;
-  const maxTokens = model.free ? 4e3 : Math.min(2e4, Math.ceil(config.card_max_chars * 1.5) + 4e3);
+  const maxTokens = Math.min(2e4, Math.ceil(config.card_max_chars * 1.5) + 4e3);
   const raw = await llm(model, mergeSystem(config.language, config.card_max_chars), mergeUser(card, target.slug, target.title, item), { maxTokens });
   if (raw?.no_change === true) return null;
   const body = typeof raw?.body_md === "string" ? raw.body_md.trim() : "";
@@ -645,7 +642,7 @@ async function merge(ctx, card, target, item) {
 }
 async function plan(ctx, item) {
   const index = listCards(ctx.dir);
-  const input2 = { ...item, content: ctx.model.free ? String(item.content).slice(0, FREE_INPUT_CHARS) : String(item.content) };
+  const input2 = { ...item, content: String(item.content) };
   const routed = await ctx.llm(ctx.model, ROUTER_SYSTEM, routerUser(index, input2), { maxTokens: 4e3 });
   const changes = [];
   for (const t of parseTargets(routed)) {
@@ -707,11 +704,11 @@ async function runAction(ctx) {
   if (ctx.task === "test") {
     try {
       await ctx.llm(ctx.model, TEST_SYSTEM, TEST_USER, { maxTokens: 300, timeoutMs: 6e4 });
-      status.model = { ok: true, at: ctx.now().toISOString(), name: ctx.model.name, free: !!ctx.model.free, error: "" };
+      status.model = { ok: true, at: ctx.now().toISOString(), name: ctx.model.name, error: "" };
       log(`\u6A21\u578B\u6D4B\u8BD5\u901A\u8FC7\uFF1A${ctx.model.name}`);
     } catch (e) {
       const msg = friendlyLlmError(e);
-      status.model = { ok: false, at: ctx.now().toISOString(), name: ctx.model.name, free: !!ctx.model.free, error: msg };
+      status.model = { ok: false, at: ctx.now().toISOString(), name: ctx.model.name, error: msg };
       failRun = `\u6A21\u578B\u6D4B\u8BD5\u6CA1\u6709\u901A\u8FC7\uFF1A${msg}`;
     }
   }
@@ -770,7 +767,7 @@ async function runAction(ctx) {
         await ctx.api("POST", `/repos/${ctx.repo}/pulls`, { title, head: branch, base: "main", body: prBody(p.item, p.changes) });
         removeFile(dir, p.item._path);
         opened++;
-        results.push(`${title}\uFF08\u7B49\u5F85\u786E\u8BA4\uFF09`);
+        results.push(`\u5DF2\u63D0\u4EA4\u4FEE\u6539\u63D0\u8BAE\uFF1A${describe(p.changes)}`);
       } catch (e) {
         prError = /not permitted to create or approve pull requests/i.test(String(e.message)) ? "\u4ED3\u5E93\u8BBE\u7F6E\u4E0D\u5141\u8BB8 GitHub Actions \u521B\u5EFA Pull Request" : String(e.message).slice(0, 200);
         await ctx.api("DELETE", `/repos/${ctx.repo}/git/refs/heads/${branch}`).catch(() => void 0);
@@ -842,7 +839,7 @@ async function main() {
     event: process.env.GITHUB_EVENT_NAME,
     payload,
     config,
-    model: pickModel(config, apiKey, token),
+    model: pickModel(config, apiKey),
     api: makeApi(token)
   });
 }

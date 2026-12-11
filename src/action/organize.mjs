@@ -4,7 +4,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { INBOX_DIR, normalizeSlug } from "../shared/cards.mjs";
-import { chatJson, friendlyLlmError, GITHUB_MODELS, LlmError } from "../shared/llm.mjs";
+import { chatJson, friendlyLlmError, LlmError } from "../shared/llm.mjs";
 import { mergeSystem, mergeUser, ROUTER_SYSTEM, routerUser, TEST_SYSTEM, TEST_USER } from "../shared/prompts.mjs";
 import { redact } from "../shared/redact.mjs";
 import { renderSection, updateReadme } from "./readme.mjs";
@@ -14,14 +14,12 @@ export const VERSION = "1.0.0";
 const MAX_ATTEMPTS = 5;
 const MAX_ITEMS = 20;
 const BUDGET_MS = 9 * 60_000;
-const FREE_INPUT_CHARS = 6000;
 const BRANCH_PREFIX = "contextcards/";
 
 const KIND_LABEL = { create: "新建", update: "修改", delete: "删除" };
 
-export function pickModel(config, apiKey, githubToken) {
-  if (apiKey) return { base_url: config.model.base_url, name: config.model.name, api_key: apiKey, free: false };
-  return { ...GITHUB_MODELS, api_key: githubToken, free: true };
+export function pickModel(config, apiKey) {
+  return { base_url: config.model.base_url, name: config.model.name, api_key: apiKey || "" };
 }
 
 function parseTargets(raw) {
@@ -42,7 +40,7 @@ function parseTargets(raw) {
 
 async function merge(ctx, card, target, item) {
   const { model, config, llm } = ctx;
-  const maxTokens = model.free ? 4000 : Math.min(20000, Math.ceil(config.card_max_chars * 1.5) + 4000);
+  const maxTokens = Math.min(20000, Math.ceil(config.card_max_chars * 1.5) + 4000);
   const raw = await llm(model, mergeSystem(config.language, config.card_max_chars), mergeUser(card, target.slug, target.title, item), { maxTokens });
   if (raw?.no_change === true) return null;
   const body = typeof raw?.body_md === "string" ? raw.body_md.trim() : "";
@@ -65,7 +63,7 @@ async function merge(ctx, card, target, item) {
 /** Work out the card changes for one inbox item. Does not write anything. */
 async function plan(ctx, item) {
   const index = R.listCards(ctx.dir);
-  const input = { ...item, content: ctx.model.free ? String(item.content).slice(0, FREE_INPUT_CHARS) : String(item.content) };
+  const input = { ...item, content: String(item.content) };
   const routed = await ctx.llm(ctx.model, ROUTER_SYSTEM, routerUser(index, input), { maxTokens: 4000 });
   const changes = [];
   for (const t of parseTargets(routed)) {
@@ -139,11 +137,11 @@ export async function runAction(ctx) {
   if (ctx.task === "test") {
     try {
       await ctx.llm(ctx.model, TEST_SYSTEM, TEST_USER, { maxTokens: 300, timeoutMs: 60_000 });
-      status.model = { ok: true, at: ctx.now().toISOString(), name: ctx.model.name, free: !!ctx.model.free, error: "" };
+      status.model = { ok: true, at: ctx.now().toISOString(), name: ctx.model.name, error: "" };
       log(`模型测试通过：${ctx.model.name}`);
     } catch (e) {
       const msg = friendlyLlmError(e);
-      status.model = { ok: false, at: ctx.now().toISOString(), name: ctx.model.name, free: !!ctx.model.free, error: msg };
+      status.model = { ok: false, at: ctx.now().toISOString(), name: ctx.model.name, error: msg };
       failRun = `模型测试没有通过：${msg}`;
     }
   }
@@ -213,7 +211,7 @@ export async function runAction(ctx) {
         await ctx.api("POST", `/repos/${ctx.repo}/pulls`, { title, head: branch, base: "main", body: prBody(p.item, p.changes) });
         R.removeFile(dir, p.item._path);
         opened++;
-        results.push(`${title}（等待确认）`);
+        results.push(`已提交修改提议：${describe(p.changes)}`);
       } catch (e) {
         prError = /not permitted to create or approve pull requests/i.test(String(e.message))
           ? "仓库设置不允许 GitHub Actions 创建 Pull Request"
