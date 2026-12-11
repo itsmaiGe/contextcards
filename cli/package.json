@@ -1,10 +1,35 @@
 {
   "name": "contextcards",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "ContextCards local collector: connects AI coding tools to your ContextCards server and uploads redacted session summaries.",
   "type": "module",
-  "bin": { "ctx": "src/cli.mjs" },
-  "files": ["src"],
-  "engines": { "node": ">=22.13" },
-  "license": "MIT"
+  "bin": {
+    "ctx": "src/cli.mjs",
+    "contextcards": "src/cli.mjs"
+  },
+  "files": [
+    "src"
+  ],
+  "engines": {
+    "node": ">=22.13"
+  },
+  "license": "MIT",
+  "keywords": [
+    "mcp",
+    "ai",
+    "memory",
+    "context",
+    "codex",
+    "claude-code",
+    "cloudflare"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/itsmaiGe/contextcards.git",
+    "directory": "cli"
+  },
+  "homepage": "https://github.com/itsmaiGe/contextcards#readme",
+  "bugs": {
+    "url": "https://github.com/itsmaiGe/contextcards/issues"
+  }
 }

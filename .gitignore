@@ -4,4 +4,4 @@ dist/
 .dev.vars
 *.log
 .DS_Store
-worker/wrangler.deploy.jsonc
+wrangler.deploy.jsonc

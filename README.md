@@ -32,27 +32,35 @@ AI 通过 MCP 能用的工具只有三个：`list_cards`（列目录）、`get_c
 需要准备：
 
 - Cloudflare 账号（免费版即可）。**请先开启两步验证**，账号被盗等于档案被拿走。
-- Node.js 22.13 或更新版本。
+- GitHub 账号（一键部署会在你的 GitHub 里放一份代码副本）。
 - 一个模型服务的 API Key。整理档案用便宜的模型就够，例如 `deepseek-chat`、`gemini-2.5-flash`、`gpt-5-mini`。
 
-在项目目录运行：
+### 方式一：一键部署（推荐）
+
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/itsmaiGe/contextcards)
+
+1. 点上面的按钮，登录 Cloudflare，按提示连接 GitHub。
+2. 在设置页里：
+   - 数据库（DB）和授权存储（OAUTH_KV）保持默认名字即可，会自动创建；
+   - `ADMIN_PASSCODE` 填一个**至少 12 位**的管理口令，存进密码管理器。
+3. 点「创建并部署」，等一两分钟。完成后会显示网址，形如 `https://contextcards.你的名字.workers.dev`。
+
+### 方式二：命令行部署
+
+需要 Node.js 22.13 或更新版本。下载代码后在项目目录运行：
 
 ```bash
 npm install
 npm run setup
 ```
 
-`setup` 会依次：打开浏览器登录 Cloudflare → 创建 D1 数据库和 KV → 建表 → 部署 Worker → 设置管理口令（可以自己输入，也可以自动生成）。完成后会显示面板网址。
+`setup` 会打开浏览器登录 Cloudflare，自动创建数据库和 KV、建表、部署，最后设置管理口令（可以自己输入，也可以自动生成）。已有托管在同一账号的域名，可以直接绑定：`npm run setup -- --domain ctx.example.com`。
 
-国内网络访问 `*.workers.dev` 不稳定，建议绑定一个托管在同一 Cloudflare 账号下的域名：
+部署设置写在 `wrangler.deploy.jsonc`（不进 git）。想不在屏幕上显示口令，先设置环境变量 `CONTEXTCARDS_PASSCODE` 再运行 `setup`。
 
-```bash
-npm run setup -- --domain ctx.example.com
-```
+### 部署之后
 
-这台电脑上的部署信息（数据库 ID、域名）写在 `worker/wrangler.deploy.jsonc`，这个文件不进 git。想不在屏幕上显示口令，可以先设置环境变量 `CONTEXTCARDS_PASSCODE` 再运行 `setup`。以后更新代码后运行 `npm run deploy` 重新部署。
-
-部署后打开面板网址，用管理口令登录，在「设置」里选择模型服务、填写 API Key，点「测试模型连接」。
+打开面板网址，用管理口令登录，在「设置」里选择模型服务、填写 API Key，点「测试模型连接」。API Key 只在这里填一次，换电脑不用再填。
 
 ## 连接电脑
 
@@ -63,7 +71,7 @@ npm run setup -- --domain ctx.example.com
    npx contextcards connect https://ctx.example.com --token cc_xxxxxxxx
    ```
 
-   （npm 包发布之前，在项目目录里用 `node cli/src/cli.mjs connect ...` 代替 `npx contextcards connect ...`。）
+   需要 Node.js 22.13 或更新版本。连接前会先检查网络和令牌，连不上时会说明原因。需要代理时在命令末尾加 `--proxy http://127.0.0.1:7890`（端口按你的代理软件填写），这个设置会保存下来，后台服务也会使用。
 
 `connect` 会：
 
@@ -80,6 +88,34 @@ npm run setup -- --domain ctx.example.com
 
 不支持连接器的 AI：在面板里打开档案，点「复制给 AI」，粘贴到对话框。
 
+## 没有域名怎么办
+
+不需要域名也能用。部署后 Cloudflare 免费提供一个 `*.workers.dev` 地址，直接能打开。
+
+在中国大陆，`*.workers.dev` 经常无法直连：
+
+| 场景 | 影响 |
+|---|---|
+| 手机 / 网页上的 ChatGPT、Claude 连接器 | 不受影响（由它们在海外的服务器连接） |
+| 电脑上的 AI 工具和 `ctx` 后台采集 | 需要打开代理的 TUN / 全局模式，或在 `connect` 时加 `--proxy` |
+| 用浏览器打开面板 | 需要开代理 |
+
+不想依赖代理，可以买一个便宜域名（在 Cloudflare 购买或转入均可），然后绑定。
+
+### 绑定自己的域名
+
+1. 域名需要托管在部署 ContextCards 的同一个 Cloudflare 账号里。
+2. Cloudflare 后台 →「Workers 和 Pages」→ 选择 `contextcards` →「设置」→「域和路由」→「添加」→「自定义域」。
+3. 填一个子域名，例如 `ctx.example.com`，保存。DNS 记录和证书会自动生成，通常几分钟内生效。
+4. 用新地址打开面板。原来的 workers.dev 地址仍然可用。
+5. 已连接的电脑运行一次：
+
+   ```bash
+   npx contextcards set-url https://ctx.example.com
+   ```
+
+   这会检查新地址能否连通，然后同步更新各 AI 工具的配置。手机 / 网页上的连接器需要用新地址重新添加。
+
 ## 面板
 
 - **待确认**：从会话记录或导入资料中整理出的修改建议，显示和当前版本的差异。可以确认、改一下再确认、或不要。
@@ -91,7 +127,8 @@ npm run setup -- --domain ctx.example.com
 ## 命令行
 
 ```
-ctx connect <地址> --token <令牌>   连接这台电脑
+ctx connect <地址> --token <令牌>   连接这台电脑（--proxy http://127.0.0.1:7890 走代理）
+ctx set-url <新地址>                 服务器换了地址后切换过去
 ctx status                          连接和采集状态
 ctx collect --dry-run               显示将要上传的内容（不上传）
 ctx collect                         立即采集一次
@@ -119,37 +156,44 @@ ctx disconnect                      移除全部配置、后台服务和本地�
 
 个人使用远低于 Cloudflare 免费版上限：Workers 每天 10 万次请求；D1 每天读 500 万行、写 10 万行，容量 5 GB；KV 每天 10 万次读、1000 次写；定时任务每 5 分钟一次。整理档案的模型费用取决于你选的服务，用便宜模型每月通常只要几块钱。
 
+## 更新
+
+- **一键部署的**：你的 GitHub 里有一份代码副本，它有改动时 Cloudflare 会自动重新部署。获取新版本：在副本仓库里运行 `git pull https://github.com/itsmaiGe/contextcards main && git push`。
+- **命令行部署的**：`git pull && npm install && npm run deploy`。
+- **电脑上的 `ctx`**：用 `npx contextcards` 运行时总是最新版；后台服务在下次 `connect` 时更新。
+
 ## 卸载
 
-每台电脑上运行 `ctx disconnect`。删除云端：
+每台电脑上运行 `ctx disconnect`。删除云端：在 Cloudflare 后台删除 Worker `contextcards`、D1 数据库 `contextcards` 和 KV（名字以 `contextcards` 开头）；或者在项目目录运行：
 
 ```bash
-cd worker
 npx wrangler delete --name contextcards
 npx wrangler d1 delete contextcards
+npx wrangler kv namespace list    # 找到 KV 的 ID
 npx wrangler kv namespace delete --namespace-id <KV 的 ID>
 ```
 
 ## 开发
 
 ```
-worker/   Cloudflare Worker（TypeScript）：API、MCP、OAuth、整理队列、面板
-cli/      本地命令行 ctx（纯 Node.js，无依赖）：工具配置、会话采集、脱敏
-test/     单元测试（脱敏、会话解析、工具配置）
-scripts/  setup-cloudflare.mjs、e2e.mjs（本地 Worker + 模拟模型 + MCP 客户端的端到端测试）
+src/         Cloudflare Worker（TypeScript）：API、MCP、OAuth、整理队列、面板
+migrations/  D1 建表脚本
+cli/         本地命令行 ctx（npm 包 contextcards，纯 Node.js，无依赖）：工具配置、会话采集、脱敏
+test/        单元测试（脱敏、会话解析、工具配置）
+scripts/     deploy.mjs、setup-cloudflare.mjs、e2e.mjs（本地 Worker + 模拟模型 + MCP 客户端的端到端测试）
 ```
 
 ```bash
 npm test            # 单元测试
 npm run typecheck   # 类型检查
 npm run e2e         # 端到端测试
-npm run dev         # 本地运行 Worker（需要 worker/.dev.vars 里写 ADMIN_PASSCODE=...）
+npm run dev         # 本地运行 Worker（需要 .dev.vars 里写 ADMIN_PASSCODE=...）
 ```
 
 ## 现状与待办
 
-- 已实现：Cloudflare Worker 全部功能、MCP（兼容 2025 与 2026-07-28 协议）、OAuth 连接器授权、命令行与 Codex / Claude Code / Antigravity / Hermes 会话采集、6 种 AI 工具的自动配置。
-- 待办：发布 npm 包 `contextcards`；仓库公开后加「Deploy to Cloudflare」按钮；OpenCode、WorkBuddy 的会话采集；用真实模型系统地评估整理准确率并调整提示词（`worker/src/prompts.ts`）。
+- 已实现：Cloudflare Worker 全部功能、MCP（兼容 2025 与 2026-07-28 协议）、OAuth 连接器授权、一键部署、命令行与 Codex / Claude Code / Antigravity / Hermes 会话采集、6 种 AI 工具的自动配置、代理与换地址。
+- 待办：OpenCode、WorkBuddy 的会话采集；用真实模型系统地评估整理准确率并调整提示词（`src/prompts.ts`）。
 
 ## 许可
 

@@ -1,6 +1,6 @@
 import { CATEGORIES, type Category } from "./env.ts";
 import { nowIso, parseTags } from "./util.ts";
-import { redact } from "../../cli/src/redact.mjs";
+import { redact } from "../cli/src/redact.mjs";
 
 export interface Card {
   slug: string;

@@ -10,8 +10,9 @@ import { TOOLS, detectTools, cleanupSharedGeminiBlock } from "./tools.mjs";
 import { ADAPTERS } from "./adapters/index.mjs";
 import { collectOnce, initCursors } from "./collect.mjs";
 import { installService, uninstallService, serviceStatus } from "./service.mjs";
+import { checkServer, envProxy, reexecWithProxy } from "./net.mjs";
 
-const VERSION = "0.1.0";
+const VERSION = "0.2.0";
 
 const HELP = `ContextCards ${VERSION}
 
@@ -22,7 +23,9 @@ const HELP = `ContextCards ${VERSION}
         --no-collect                   不采集会话记录，只配置 AI 工具
         --no-service                   不安装后台服务
         --backfill-days <天数>         首次采集时补传最近 N 天的会话（默认 0，只采集以后的）
+        --proxy http://127.0.0.1:7890  通过 HTTP 代理连接（保存下来，后台服务也会用；--proxy off 取消）
         --yes                          不逐项询问
+  set-url <新地址>                      服务器换了地址（例如绑定了自己的域名）后，把这台电脑切到新地址
   disconnect [--keep-data]             断开：移除所有 AI 工具配置、后台服务和本地数据
   status                               查看连接和采集状态
   collect [--dry-run]                  立即采集一次（--dry-run 只显示将上传的内容）
@@ -71,14 +74,22 @@ async function cmdConnect(args) {
     console.error("用法：ctx connect https://你的服务器地址 --token cc_xxx（令牌在网页面板「设备与连接」里生成）");
     process.exit(1);
   }
-  const probe = { server, token };
-  const who = await call(probe, "whoami");
+  let who;
+  try {
+    ({ who } = await checkServer(server, token));
+  } catch (e) {
+    console.error(e.message);
+    process.exit(1);
+  }
   console.log(`已连接到 ${server}（设备：${who.device?.name || "?"}）`);
 
   const rl = process.stdin.isTTY && !args.yes ? readline.createInterface({ input: process.stdin, output: process.stdout }) : null;
   try {
     const prev = loadConfig() || DEFAULT_CONFIG;
     const cfg = { ...DEFAULT_CONFIG, ...prev, server, token, device: who.device?.name || "", collect: { ...DEFAULT_CONFIG.collect, ...(prev.collect || {}) } };
+    if (typeof args.proxy === "string") cfg.proxy = args.proxy === "off" ? "" : args.proxy;
+    else if (!cfg.proxy && envProxy()) cfg.proxy = envProxy();
+    if (cfg.proxy) console.log(`  · 使用代理 ${cfg.proxy}（后台服务也会使用）`);
     const only = typeof args.tools === "string" ? args.tools.split(",").map((s) => s.trim()) : null;
     const found = detectTools().filter((t) => (only ? only.includes(t.id) : t.found));
     if (!found.length) console.log("没有检测到支持的 AI 工具。可以稍后安装工具后重新运行 connect。");
@@ -114,6 +125,38 @@ async function cmdConnect(args) {
   } finally {
     rl?.close();
   }
+}
+
+async function cmdSetUrl(args) {
+  const cfg = need();
+  const server = String(args._[1] || "").replace(/\/+$/, "");
+  if (!/^https?:\/\//.test(server)) {
+    console.error("用法：ctx set-url https://新的地址");
+    process.exit(1);
+  }
+  let who;
+  try {
+    ({ who } = await checkServer(server, cfg.token));
+  } catch (e) {
+    console.error(e.message);
+    process.exit(1);
+  }
+  const old = cfg.server;
+  cfg.server = server;
+  const mcpUrl = `${server}/mcp`;
+  for (const id of cfg.connected) {
+    const t = TOOLS.find((x) => x.id === id);
+    if (!t) continue;
+    try {
+      t.connect(mcpUrl, cfg.token);
+      console.log(`  ✓ ${t.label}`);
+    } catch (e) {
+      console.log(`  ✗ ${t.label}：${e.message}`);
+    }
+  }
+  saveConfig(cfg);
+  console.log(`已从 ${old} 切换到 ${server}（设备：${who.device?.name || "?"}）。已打开的 AI 工具需要重启；后台服务一分钟内自动使用新地址。`);
+  console.log("手机或网页上添加过的连接器需要用新地址重新添加。");
 }
 
 async function cmdDisconnect(args) {
@@ -195,10 +238,17 @@ async function cmdDaemon() {
 
 async function main() {
   const args = parseArgs(process.argv.slice(2));
-  const cmd = args._[0];
+  const cmd = args._[0] || (args.version ? "version" : undefined);
+  // Proxy: --proxy on connect, otherwise the saved setting (also used by the background service).
+  if (cmd && !["disconnect", "version", "--version", "help"].includes(cmd)) {
+    const saved = loadConfig()?.proxy || "";
+    reexecWithProxy(typeof args.proxy === "string" ? args.proxy : saved || envProxy());
+  }
   switch (cmd) {
     case "connect":
       return cmdConnect(args);
+    case "set-url":
+      return cmdSetUrl(args);
     case "disconnect":
       return cmdDisconnect(args);
     case "status":

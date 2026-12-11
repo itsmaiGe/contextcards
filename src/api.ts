@@ -29,7 +29,7 @@ import { enqueue, processInbox, retryFailed } from "./processor.ts";
 import { loadSettings, publicSettings, saveSettings } from "./settings.ts";
 import { errorJson, json, nowIso, parseTags } from "./util.ts";
 
-export const VERSION = "0.1.0";
+export const VERSION = "0.2.0";
 const MAX_BODY = 1_000_000;
 
 async function readJson(req: Request): Promise<any> {
@@ -311,6 +311,10 @@ async function route(req: Request, env: Env, ctx: ExecutionContext): Promise<Res
     const body = await readJson(req);
     const { device, token } = await createDevice(env, String(body.name || ""));
     return json({ device, token });
+  }
+  if (seg[0] === "devices" && seg.length === 2 && m === "DELETE") {
+    const r = await env.DB.prepare("DELETE FROM devices WHERE id=? AND revoked_at IS NOT NULL").bind(seg[1]).run();
+    return r.meta.changes ? json({ ok: true }) : errorJson("只能移除已作废的设备", 400);
   }
   if (seg[0] === "devices" && seg.length === 3 && seg[2] === "revoke" && m === "POST") {
     return (await revokeDevice(env, seg[1])) ? json({ ok: true }) : errorJson("设备不存在或已作废", 404);

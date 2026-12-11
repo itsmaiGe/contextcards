@@ -207,16 +207,18 @@ async function viewActivity(el) {
 }
 
 async function viewDevices(el) {
-  const { devices } = await api("devices"); const origin = location.origin;
-  el.innerHTML = '<div class="box"><h3>添加一台电脑</h3><div class="toolbar"><input type="text" id="d-name" placeholder="设备名称，例如 家里 Mac mini"><button class="primary" id="d-add">生成连接命令</button></div><div id="d-out"></div></div>' +
+  const { devices } = await api("devices"); const origin = location.origin; const onDev = location.hostname.endsWith(".workers.dev");
+  el.innerHTML = (onDev ? '<div class="box"><h3>关于这个地址</h3><p class="small">现在用的是 Cloudflare 免费提供的 workers.dev 地址。手机 / 网页上的 ChatGPT、Claude 连接器不受影响；但在中国大陆，电脑直连这个地址经常失败，需要开代理。</p><p class="small">想不开代理也能用，可以绑定自己的域名（域名需托管在同一个 Cloudflare 账号）：Cloudflare 后台 →「Workers 和 Pages」→ 选择这个 Worker →「设置」→「域和路由」→「添加」→「自定义域」，填一个子域名，例如 <code>ctx.你的域名.com</code>。绑定后用新地址打开面板，已连接的电脑运行 <code>npx contextcards set-url https://新地址</code>。</p></div>' : "") +
+    '<div class="box"><h3>添加一台电脑</h3><div class="toolbar"><input type="text" id="d-name" placeholder="设备名称，例如 家里 Mac mini"><button class="primary" id="d-add">生成连接命令</button></div><div id="d-out"></div></div>' +
     '<div class="box"><h3>连接手机或网页上的 AI（ChatGPT、Claude 等）</h3><p class="small">在 App 的「连接器 / Connectors」里添加自定义连接器，地址填：</p><div class="code">' + esc(origin) + '/mcp</div><p class="small muted">添加后会跳到授权页，输入管理口令并点「允许」即可。</p></div>' +
-    '<div class="box"><h3>已连接的设备</h3><div class="list">' + (devices.map(d => '<div class="item"><div class="head"><span class="title">' + esc(d.name) + '</span><span class="muted small">' + esc(d.token_hint) + '</span><span class="meta">' + (d.revoked_at ? "已作废" : (d.last_seen_at ? "最近使用 " + fmt(d.last_seen_at) : "尚未使用")) + "</span></div>" + (d.revoked_at ? "" : '<div class="actions"><button class="danger" data-id="' + d.id + '">作废令牌</button></div>') + "</div>").join("") || '<p class="muted">暂无</p>') + "</div></div>";
+    '<div class="box"><h3>已连接的设备</h3><div class="list">' + (devices.map(d => '<div class="item"><div class="head"><span class="title">' + esc(d.name) + '</span><span class="muted small">' + esc(d.token_hint) + '</span><span class="meta">' + (d.revoked_at ? "已作废" : (d.last_seen_at ? "最近使用 " + fmt(d.last_seen_at) : "尚未使用")) + "</span></div>" + (d.revoked_at ? '<div class="actions"><button data-del="' + d.id + '">从列表移除</button></div>' : '<div class="actions"><button class="danger" data-id="' + d.id + '">作废令牌</button></div>') + "</div>").join("") || '<p class="muted">暂无</p>') + "</div></div>";
   $("#d-add", el).onclick = async () => { const name = $("#d-name", el).value.trim(); if (!name) return toast("先填设备名称");
     const r = await api("devices", { method: "POST", body: { name } });
-    $("#d-out", el).innerHTML = '<p class="small">在这台电脑的终端里运行（令牌只显示这一次）：</p><div class="code" id="d-cmd">npx contextcards connect ' + esc(origin) + " --token " + esc(r.token) + '</div><div class="actions"><button id="d-copy">复制命令</button></div><p class="small muted">如果 contextcards 还没有发布到 npm：在项目源码目录里把命令开头换成 <code>node cli/src/cli.mjs</code>。<br>只想手动配置 MCP：地址 ' + esc(origin) + "/mcp，请求头 Authorization: Bearer &lt;令牌&gt;。</p>";
+    $("#d-out", el).innerHTML = '<p class="small">在这台电脑的终端里运行（令牌只显示这一次）：</p><div class="code" id="d-cmd">npx contextcards connect ' + esc(origin) + " --token " + esc(r.token) + '</div><div class="actions"><button id="d-copy">复制命令</button></div><p class="small muted">需要先安装 Node.js 22 或更新版本（nodejs.org）。' + (onDev ? "在中国大陆连接 workers.dev 地址需要打开代理的 TUN / 全局模式，或在命令末尾加 <code>--proxy http://127.0.0.1:端口</code>。" : "") + '<br>只想手动配置 MCP：地址 ' + esc(origin) + "/mcp，请求头 Authorization: Bearer &lt;令牌&gt;。</p>";
     $("#d-copy", el).onclick = async () => { await navigator.clipboard.writeText($("#d-cmd", el).textContent); toast("已复制"); };
   };
   el.querySelectorAll("button[data-id]").forEach(b => b.onclick = async () => { if (!confirm("作废后这台设备将无法读写档案，确定？")) return; await api("devices/" + b.dataset.id + "/revoke", { method: "POST" }); toast("已作废"); route(); });
+  el.querySelectorAll("button[data-del]").forEach(b => b.onclick = async () => { await api("devices/" + b.dataset.del, { method: "DELETE" }); route(); });
 }
 
 async function viewSettings(el) {

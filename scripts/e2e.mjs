@@ -1,5 +1,5 @@
 // End-to-end test: local Worker (wrangler dev) + mock model + real MCP client.
-import { spawn, execFileSync } from "node:child_process";
+import { spawn, execFile, execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -9,7 +9,7 @@ import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/cli
 import { start as startMock, calls } from "./mock-llm.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const workerDir = path.join(root, "worker");
+const workerDir = root;
 const PORT = 8787;
 const BASE = `http://127.0.0.1:${PORT}`;
 const PASS = "e2e-passcode-123";
@@ -35,7 +35,7 @@ async function waitFor(fn, ms = 15000) {
 }
 
 const wrangler = path.join(root, "node_modules", ".bin", "wrangler");
-execFileSync(wrangler, ["d1", "migrations", "apply", "contextcards", "--local", "--persist-to", persist], { cwd: workerDir, stdio: "ignore", env: { ...process.env, CI: "1" } });
+execFileSync(wrangler, ["d1", "migrations", "apply", "DB", "--local", "--persist-to", persist], { cwd: workerDir, stdio: "ignore", env: { ...process.env, CI: "1" } });
 await startMock();
 const dev = spawn(wrangler, ["dev", "--port", String(PORT), "--ip", "127.0.0.1", "--persist-to", persist, "--test-scheduled", "--var", `ADMIN_PASSCODE:${PASS}`, "--show-interactive-dev-session=false"], {
   cwd: workerDir,
@@ -215,6 +215,54 @@ try {
     check(ctx("status").includes("连接：正常"), "status 显示连接正常");
     check(ctx("list").includes("infra/home-router"), "list 列出档案");
     check(ctx("note", "路由器", "NTP", "服务器改为", "ntp.aliyun.com").includes("已提交"), "note 手动提交");
+    const ctxFail = (...a) => {
+      try {
+        ctx(...a);
+        return "";
+      } catch (e) {
+        return String(e.stderr || "") + String(e.stdout || "");
+      }
+    };
+    check(ctxFail("connect", "http://127.0.0.1:9", "--token", token, "--yes", "--no-service").includes("连不上"), "连不上服务器时给出明确提示");
+    check(ctxFail("connect", BASE, "--token", "cc_invalid", "--yes", "--no-service").includes("令牌无效"), "令牌错误时给出明确提示");
+    {
+      const http = await import("node:http");
+      const net = await import("node:net");
+      let proxied = 0;
+      const proxy = http.createServer((req, res) => {
+        proxied++;
+        const u = new URL(req.url);
+        const up = http.request({ host: u.hostname, port: u.port, path: u.pathname + u.search, method: req.method, headers: req.headers }, (r) => {
+          res.writeHead(r.statusCode, r.headers);
+          r.pipe(res);
+        });
+        req.pipe(up);
+      });
+      proxy.on("connect", (req, sock, head) => {
+        proxied++;
+        const [h, p] = req.url.split(":");
+        const up = net.connect(Number(p), h, () => {
+          sock.write("HTTP/1.1 200 OK\r\n\r\n");
+          up.write(head);
+          up.pipe(sock);
+          sock.pipe(up);
+        });
+      });
+      await new Promise((r) => proxy.listen(8798, "127.0.0.1", r));
+      const ctxAsync = (...a) => new Promise((resolve) => execFile(process.execPath, [path.join(root, "cli", "src", "cli.mjs"), ...a], { env }, (err, stdout, stderr) => resolve(stdout + stderr)));
+      const out2 = await ctxAsync("connect", BASE, "--token", token, "--yes", "--no-service", "--no-collect", "--proxy", "http://127.0.0.1:8798");
+      check(out2.includes("使用代理") && proxied > 0, `--proxy 时请求经过代理（${proxied} 次）`);
+      const before = proxied;
+      const st2 = await ctxAsync("status");
+      check(st2.includes("连接：正常") && proxied > before, "保存的代理设置后续命令也使用");
+      await ctxAsync("connect", BASE, "--token", token, "--yes", "--no-service", "--proxy", "off");
+      proxy.close();
+    }
+    const alt = BASE.replace("127.0.0.1", "localhost");
+    check(ctx("set-url", alt).includes("已从"), "set-url 切换到新地址");
+    check(fs.readFileSync(path.join(home, ".codex", "config.toml"), "utf8").includes(`${alt}/mcp`) && JSON.parse(fs.readFileSync(cfgFile, "utf8")).server === alt, "set-url 同步更新了 AI 工具配置和本地配置");
+    check(ctx("status").includes("连接：正常"), "新地址连接正常");
+    check(ctx("--version").trim() === JSON.parse(fs.readFileSync(path.join(root, "cli", "package.json"), "utf8")).version, "--version 输出版本号");
     const dis = ctx("disconnect");
     check(dis.includes("Codex") && !fs.existsSync(path.join(home, ".contextcards")), "disconnect 移除配置和本地数据");
     check(fs.readFileSync(path.join(home, ".codex", "config.toml"), "utf8").trim() === 'model = "gpt"' && !fs.existsSync(path.join(home, ".codex", "AGENTS.md")), "Codex 配置恢复原样");
@@ -229,6 +277,9 @@ try {
   const after = await fetch(`${BASE}/mcp`, { method: "POST", headers: { authorization: `Bearer ${token}`, "content-type": "application/json", accept: "application/json, text/event-stream" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }) });
   check(after.status === 401, "作废后的设备令牌被拒绝");
   check((await fetch(`${BASE}/api/whoami`, { headers: { authorization: `Bearer ${token}` } })).status === 401, "作废后不能上传");
+  const dev2 = await panel("devices", { method: "POST", body: JSON.stringify({ name: "另一台" }) });
+  check((await panel(`devices/${dev2.data.device?.id || "x"}`, { method: "DELETE" })).status === 400, "未作废的设备不能直接移除");
+  check((await panel(`devices/${devs.data.devices[0].id}`, { method: "DELETE" })).status === 200, "已作废的设备可以从列表移除");
   check(calls.every((c) => !c.user.includes("test-key")), "模型收到的内容不含 API Key");
 } catch (e) {
   failures++;

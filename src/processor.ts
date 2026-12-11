@@ -4,7 +4,7 @@ import { chatJson, LlmError } from "./llm.ts";
 import { mergeSystem, mergeUser, ROUTER_SYSTEM, routerUser, type InboxItem } from "./prompts.ts";
 import { loadSettings, type Settings } from "./settings.ts";
 import { nowIso } from "./util.ts";
-import { redact } from "../../cli/src/redact.mjs";
+import { redact } from "../cli/src/redact.mjs";
 
 const LEASE_MS = 10 * 60_000;
 const MAX_ATTEMPTS = 5;
