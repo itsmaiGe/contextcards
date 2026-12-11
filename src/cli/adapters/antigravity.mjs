@@ -1,3 +1,4 @@
+import { redact } from "../../shared/redact.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import { readJsonlFrom, stripInjected, tail } from "./common.mjs";
@@ -30,9 +31,13 @@ export const antigravity = {
   },
   read(file, cursor) {
     const { items, offset } = readJsonlFrom(file, cursor.offset || 0);
+    let cwd = cursor.cwd || "";
+    const directories = new Set();
     const events = [];
     let lastTool = null;
     for (const o of items) {
+      if (events.length && typeof o.cwd === "string") directories.add(cwd);
+      if (typeof o.cwd === "string") cwd = o.cwd;
       if (o.type === "USER_INPUT") {
         const t = extractRequest(o.content);
         if (t) events.push({ role: "user", text: t });
@@ -45,7 +50,7 @@ export const antigravity = {
             continue;
           }
           const target = a.CommandLine || a.Command || a.command || a.Path || a.AbsolutePath || a.TargetFile || a.Url || a.Query || "";
-          lastTool = { role: "tool", name: c.name, text: String(target).slice(0, 300) };
+          lastTool = { role: "tool", name: c.name, text: redact(String(target)).slice(0, 300) };
           events.push(lastTool);
         }
       } else if (o.type === "GENERIC" && lastTool && !lastTool.result) {
@@ -53,6 +58,6 @@ export const antigravity = {
       }
     }
     const ref = path.basename(path.dirname(path.dirname(path.dirname(file))));
-    return { sessions: events.length ? [{ ref, cwd: cursor.cwd || "", events }] : [], cursor: { offset } };
+    return { sessions: events.length ? [{ ref, cwd, events, directories: [...directories] }] : [], cursor: { offset, cwd } };
   },
 };

@@ -1,4 +1,5 @@
 // Deterministic stand-in for an OpenAI-compatible model, used by the end-to-end test.
+import { fileURLToPath } from "node:url";
 import http from "node:http";
 
 const port = Number(process.env.MOCK_LLM_PORT || 8799);
@@ -17,6 +18,7 @@ function route(system, user) {
       const exists = /infra\/home-router/.test(user.split("INPUT:")[0]);
       return { targets: [{ action: exists ? "update" : "create", slug: "infra/home-router", title: "家庭路由器", why: "路由器配置变化" }] };
     }
+    if (input.includes("projects/contextcards-demo")) return { targets: [{ action: "create", slug: "projects/contextcards-demo", title: "演示项目" }] };
     if (/博客|blog/i.test(input)) return { targets: [{ action: "create", slug: "projects/blog", title: "个人博客", why: "导入资料" }] };
     return { targets: [] };
   }
@@ -50,4 +52,4 @@ export function start() {
   return new Promise((r) => server.listen(port, "127.0.0.1", () => r(server)));
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) start().then(() => console.log(`mock LLM on ${port}`));
+if (fileURLToPath(import.meta.url) === process.argv[1]) start().then(() => console.log(`mock LLM on ${port}`));

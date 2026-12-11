@@ -1,13 +1,14 @@
+import { fileURLToPath } from "node:url";
 // End-to-end test of the ctx tool (dist/ctx.mjs) against a mock GitHub API and a mock model.
 //   setup → MCP read/write → offline cache and outbox → status → disconnect
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { createMockGitHub } from "./mock-github.mjs";
 import { start as startLlm } from "./mock-llm.mjs";
 
-const root = new URL("..", import.meta.url).pathname;
+const root = fileURLToPath(new URL("..", import.meta.url));
 const ctxBin = path.join(root, "dist", "ctx.mjs");
 const repo = "me/my-contextcards";
 const template = (rel) => fs.readFileSync(path.join(root, "template", rel), "utf8");
@@ -71,10 +72,10 @@ try {
   check("setup succeeds", r.status === 0, r.stdout + r.stderr);
   check("  reuses the saved login", !/ABCD-1234/.test(r.stdout) && /已登录：me/.test(r.stdout));
   check("  picks the archive repository", r.stdout.includes(`档案库：${repo}`));
-  check("  stores the API key as an encrypted repository secret", gh.state.secrets.get("CONTEXTCARDS_API_KEY") === "test-key");
+  check("  stores the API key as an encrypted repository secret", JSON.parse(gh.state.secrets.get("CONTEXTCARDS_API_KEY")).key === "test-key");
   const rc = JSON.parse(gh.state.files.get("contextcards.json"));
   check("  writes the model to contextcards.json", rc.model.base_url === "http://127.0.0.1:8799/v1" && rc.model.name === "mock" && !!rc.timezone);
-  check("  lets the workflow open pull requests", gh.state.workflowPerms.can_approve_pull_request_reviews === true && gh.state.repoSettings.delete_branch_on_merge === true);
+  check("  lets the workflow open pull requests", gh.state.workflowPerms.can_approve_pull_request_reviews === true && gh.state.repoSettings.delete_branch_on_merge === undefined);
   check("  runs the model test on GitHub", gh.state.dispatches.some((d) => d.inputs?.task === "test") && /GitHub 上测试通过/.test(r.stdout));
   const dev = [...gh.state.files.keys()].find((k) => k.startsWith(".contextcards/devices/"));
   check("  registers this computer", !!dev && JSON.parse(gh.state.files.get(dev)).tools.includes("codex"));
@@ -129,19 +130,77 @@ try {
   const off = Object.fromEntries(replies.map((x) => [x.id, x]));
   check("offline list_cards uses the cache", off[1]?.result?.content?.[0]?.text.includes("家庭路由器") && off[1].result.content[0].text.includes("本机缓存"));
   check("offline get_cards uses the cache", off[2]?.result?.content?.[0]?.text.includes("地址 192.168.100.1"));
-  check("offline submit_update is queued", off[3]?.result?.content?.[0]?.text.includes("联网后会自动提交") && fs.readdirSync(path.join(env.CONTEXTCARDS_DIR, "outbox")).length === 1);
+  check("offline submit_update is queued", off[3]?.result?.content?.[0]?.text.includes("ctx sync") && fs.readdirSync(path.join(env.CONTEXTCARDS_DIR, "archives", "123", "700", "outbox")).length === 1);
   await gh.start();
   r = await ctx(["note", "回到在线后用命令行提交的说明"]);
   const inbox2 = [...gh.state.files.keys()].filter((k) => k.startsWith("inbox/"));
-  check("the next submission sends the queued note first", r.status === 0 && inbox2.length === 3 && fs.readdirSync(path.join(env.CONTEXTCARDS_DIR, "outbox")).length === 0, r.stdout + r.stderr);
+  check("the next submission sends the queued note first", r.status === 0 && inbox2.length === 3 && fs.readdirSync(path.join(env.CONTEXTCARDS_DIR, "archives", "123", "700", "outbox")).length === 0, r.stdout + r.stderr);
 
   // ---- status
   r = await ctx(["status"]);
   check("status shows the checklist", r.status === 0 && /✓ ② 连接电脑/.test(r.stdout) && /✓ ③ 模型测试通过（mock）/.test(r.stdout) && /档案　1 份/.test(r.stdout), r.stdout + r.stderr);
 
   // ---- model change with a bad key is rejected; nothing changes
-  r = await ctx(["model", "--yes"], { CONTEXTCARDS_API_KEY: "bad" });
-  check("ctx model rejects a failing key", r.status !== 0 && gh.state.secrets.get("CONTEXTCARDS_API_KEY") === "test-key");
+  r = await ctx(["model", "--yes", "--base-url", rc.model.base_url], { CONTEXTCARDS_API_KEY: "bad" });
+  check("ctx model rejects a failing key", r.status !== 0 && JSON.parse(gh.state.secrets.get("CONTEXTCARDS_API_KEY")).key === "test-key");
+
+  // Real CLI + MCP processes; only the remote model/organizer is simulated.
+  r = await ctx(["verify"]);
+  const label = r.stdout.match(/Sample-[0-9a-f]+/)?.[0];
+  check("verify starts incomplete", !!label && !JSON.parse(gh.state.files.get(dev)).verified);
+  await mcp([call(1, "submit_update", { summary: "我的演示项目固定代号是 " + label, slug: "projects/contextcards-demo" })]);
+  r = await ctx(["verify"]);
+  check("a submission alone never completes onboarding", !JSON.parse(gh.state.files.get(dev)).verified);
+  // Feed the real MCP submission into the bundled Action. Only HTTP providers
+  // and the repository remote are substitutes; do not fabricate a finished card.
+  const checkout = path.join(tmp, "演示 archive");
+  fs.mkdirSync(checkout);
+  const git = (...args) => execFileSync("git", args, { cwd: checkout, stdio: "pipe", env: { ...env, GIT_CONFIG_GLOBAL: "/dev/null" } });
+  const remote = path.join(tmp, "archive.git");
+  git("init", "-q", "--bare", "-b", "main", remote);
+  git("init", "-q", "-b", "main");
+  git("remote", "add", "origin", remote);
+  const testItem = [...gh.state.files.keys()].find((k) => k.startsWith("inbox/") && gh.state.files.get(k).includes(label));
+  for (const rel of ["contextcards.json", "README.md", testItem]) {
+    fs.mkdirSync(path.join(checkout, path.dirname(rel)), { recursive: true });
+    fs.writeFileSync(path.join(checkout, rel), gh.state.files.get(rel));
+  }
+  git("add", "-A");
+  git("-c", "user.name=demo", "-c", "user.email=demo@example.invalid", "commit", "-qm", "start");
+  git("push", "-q", "origin", "main");
+  const action = (task, secret = gh.state.secrets.get("CONTEXTCARDS_API_KEY")) => new Promise((resolve) => {
+    const child = spawn(process.execPath, [path.join(root, "dist", "action.mjs")], {
+      cwd: checkout, stdio: "ignore",
+      env: { ...env, GIT_CONFIG_GLOBAL: "/dev/null", GITHUB_REPOSITORY: repo, GITHUB_REPOSITORY_ID: "700",
+        GITHUB_WORKSPACE: checkout, GITHUB_API_URL: env.CONTEXTCARDS_GITHUB_API,
+        INPUT_TASK: task, "INPUT_GITHUB-TOKEN": gh.state.token, "INPUT_API-KEY": secret },
+    });
+    child.on("close", resolve);
+  });
+  gh.state.meta.private = false;
+  check("bundled Action refuses a public archive", await action("test") !== 0);
+  gh.state.meta.private = true;
+  check("bundled Action refuses unbound credentials", await action("test", "legacy") !== 0);
+  check("bundled Action runs a bound model test", await action("test") === 0);
+  const cardRel = "cards/projects/contextcards-demo.md";
+  const result = await action("organize");
+  check("bundled organizer accepts a real MCP note and consumes the inbox entry", result === 0 && !fs.existsSync(path.join(checkout, testItem)));
+  if (result === 0) gh.state.files.set(cardRel, git("show", "main:" + cardRel).toString("utf8"));
+  check("committed card contains the exact test label", gh.state.files.get(cardRel)?.includes(label));
+  await mcp([call(1, "get_cards", { slugs: ["projects/contextcards-demo"] })]);
+  r = await ctx(["verify"]);
+  check("a fresh MCP process reads the label and confirms onboarding", r.status === 0 && JSON.parse(gh.state.files.get(dev)).verified === rc.model.revision);
+
+  gh.state.meta.private = false;
+  const beforePublic = gh.state.log.length;
+  r = await ctx(["setup", "--yes", "--tools", "codex"]);
+  check("setup rejects public archives", r.status !== 0);
+  r = await ctx(["note", "never write this to a public archive"]);
+  check("visibility changes block uploads without any write", r.status !== 0 && !gh.state.log.slice(beforePublic).some((l) => /^(PUT|PATCH|POST|DELETE)/.test(l)));
+  gh.state.meta.private = true;
+  gh.state.failCloud = true;
+  r = await ctx(["setup", "--yes", "--base-url", rc.model.base_url, "--tools", "cursor"], { CONTEXTCARDS_API_KEY: JSON.parse(gh.state.secrets.get("CONTEXTCARDS_API_KEY")).key });
+  check("a failed cloud test stops before changing AI tools", r.status !== 0 && !fs.existsSync(path.join(HOME, ".cursor", "mcp.json")));
 
   // ---- disconnect
   r = await ctx(["disconnect"]);

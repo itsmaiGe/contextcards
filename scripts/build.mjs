@@ -1,9 +1,10 @@
+import { fileURLToPath } from "node:url";
 // Build dist/action.mjs (GitHub Action), dist/ctx.mjs (the ctx tool) and template/README.md.
 import fs from "node:fs";
 import { build } from "esbuild";
 import { renderSection, updateReadme } from "../src/action/readme.mjs";
 
-const root = new URL("..", import.meta.url).pathname;
+const root = fileURLToPath(new URL("..", import.meta.url));
 const pkg = JSON.parse(fs.readFileSync(`${root}package.json`, "utf8"));
 
 // Versions must match everywhere.
@@ -42,7 +43,7 @@ const intro = `# ContextCards 档案库
 这个私有仓库存放 AI 工具共用的档案：你的设备、服务器、项目和使用习惯。AI 工具从这里查阅；改完配置后把结果提交回来，由 GitHub Actions 整理进对应的档案。
 
 - 档案在 \`cards/\` 里，每份是一个 Markdown 文件，也可以直接在网页上修改。
-- 从会话记录里整理出的修改会以 Pull Request 的形式出现，合并后生效。
+- 普通更新直接生效。手动补录、大幅改写和删除需要先核对 Pull Request。对话原文仅供本机预览；提交的说明会留在 Git 历史中。
 - 模型设置在 \`contextcards.json\`，API Key 存在仓库 Secrets 的 \`CONTEXTCARDS_API_KEY\` 里。
 - 完整说明见 [ContextCards](https://github.com/itsmaige/contextcards)。
 `;

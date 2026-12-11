@@ -1,3 +1,4 @@
+import { redact } from "../../shared/redact.mjs";
 import path from "node:path";
 import { walk, readJsonlFrom, stripInjected, textOf, tail } from "./common.mjs";
 import { home } from "../paths.mjs";
@@ -12,9 +13,11 @@ export const claudeCode = {
   read(file, cursor) {
     const { items, offset } = readJsonlFrom(file, cursor.offset || 0);
     let cwd = cursor.cwd || "";
+    const directories = new Set();
     const events = [];
     const pending = new Map();
     for (const o of items) {
+      if (events.length && o.cwd) directories.add(cwd);
       if (o.cwd) cwd = o.cwd;
       if (o.isMeta || o.isSidechain) continue;
       const msg = o.message;
@@ -44,13 +47,13 @@ export const claudeCode = {
               continue;
             }
             const target = input.command || input.file_path || input.path || input.pattern || input.url || "";
-            const ev = { role: "tool", name: c.name, text: String(target).slice(0, 300) };
+            const ev = { role: "tool", name: c.name, text: redact(String(target)).slice(0, 300) };
             pending.set(c.id, ev);
             events.push(ev);
           }
         }
       }
     }
-    return { sessions: events.length ? [{ ref: path.basename(file, ".jsonl"), cwd, events }] : [], cursor: { offset, cwd } };
+    return { sessions: events.length ? [{ ref: path.basename(file, ".jsonl"), cwd, events, directories: [...directories] }] : [], cursor: { offset, cwd } };
   },
 };

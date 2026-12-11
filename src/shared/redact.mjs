@@ -11,6 +11,9 @@ const KEY_NAMES =
 const RULES = [
   // PEM private key blocks
   [/-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z0-9 ]*PRIVATE KEY-----/g, () => PRIVATE_KEY_MARK],
+  // If a log was already cut at either end, discard the incomplete block.
+  [/-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*$/g, () => PRIVATE_KEY_MARK],
+  [/^[\s\S]*?-----END [A-Z0-9 ]*PRIVATE KEY-----/g, () => PRIVATE_KEY_MARK],
   // Well-known token formats
   [/\bsk-ant-[A-Za-z0-9_-]{16,}/g, REDACTED],
   [/\bsk-(?:proj-|live-|test-)?[A-Za-z0-9_-]{16,}/g, REDACTED],

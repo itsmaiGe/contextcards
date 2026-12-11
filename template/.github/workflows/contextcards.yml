@@ -19,7 +19,7 @@ on:
         required: false
         default: organize
   schedule:
-    - cron: "17 3 * * *"
+    - cron: "17 * * * *"
 
 permissions:
   contents: write
@@ -31,6 +31,7 @@ concurrency:
 
 jobs:
   organize:
+    if: github.event.repository.private == true
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:

@@ -1,32 +1,21 @@
-// Push template/ to the public template repository itsmaige/contextcards-template.
-//   node scripts/publish-template.mjs
+// Publish only the committed template tree. The template remains a separate
+// history; an intervening push is a conflict rather than a reason to force.
+import { fileURLToPath } from "node:url";
 import { execFileSync } from "node:child_process";
-import fs from "node:fs";
-import os from "node:os";
-import path from "node:path";
 
-const root = new URL("..", import.meta.url).pathname;
-const REPO = "itsmaige/contextcards-template";
-const run = (cmd, args, cwd = root) => execFileSync(cmd, args, { cwd, stdio: ["ignore", "inherit", "inherit"] });
-const ok = (cmd, args) => {
-  try {
-    execFileSync(cmd, args, { stdio: "ignore" });
-    return true;
-  } catch {
-    return false;
-  }
-};
-
-run("node", ["scripts/build.mjs"]);
-if (!ok("gh", ["repo", "view", REPO])) {
-  run("gh", ["repo", "create", REPO, "--public", "--description", "ContextCards 档案库模板。用 Use this template 创建一个私有仓库。"]);
+const root = fileURLToPath(new URL("..", import.meta.url));
+const repo = "itsmaige/contextcards-template";
+const remote = "https://github.com/" + repo + ".git";
+const git = (...args) => execFileSync("git", args, { cwd: root, encoding: "utf8" }).trim();
+execFileSync(process.execPath, ["scripts/build.mjs"], { cwd: root, stdio: "inherit" });
+if (git("status", "--porcelain")) throw new Error("请先提交源码与生成文件。");
+const meta = JSON.parse(execFileSync("gh", ["api", "repos/" + repo], { encoding: "utf8" }));
+if (!meta.is_template || meta.private || meta.default_branch !== "main") throw new Error("模板仓库状态不符。");
+git("fetch", "--quiet", "--no-tags", remote, "refs/heads/main");
+const parent = git("rev-parse", "FETCH_HEAD");
+const tree = git("rev-parse", "HEAD:template");
+if (git("rev-parse", parent + "^{tree}") !== tree) {
+  const commit = git("commit-tree", tree, "-p", parent, "-m", "ContextCards 档案库模板 " + git("rev-parse", "--short", "HEAD"));
+  git("push", remote, commit + ":refs/heads/main");
 }
-const dir = fs.mkdtempSync(path.join(os.tmpdir(), "cc-template-"));
-fs.cpSync(path.join(root, "template"), dir, { recursive: true });
-run("git", ["init", "-q", "-b", "main"], dir);
-run("git", ["add", "-A"], dir);
-run("git", ["-c", "user.name=itsmaige", "-c", "user.email=itsmaige@users.noreply.github.com", "commit", "-q", "-m", "ContextCards 档案库模板"], dir);
-run("git", ["push", "-q", "-f", `https://github.com/${REPO}.git`, "main"], dir);
-run("gh", ["api", "-X", "PATCH", `repos/${REPO}`, "-F", "is_template=true", "--silent"]);
-fs.rmSync(dir, { recursive: true, force: true });
-console.log(`published ${REPO}`);
+console.log("published " + repo + " " + tree);

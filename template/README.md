@@ -3,7 +3,7 @@
 这个私有仓库存放 AI 工具共用的档案：你的设备、服务器、项目和使用习惯。AI 工具从这里查阅；改完配置后把结果提交回来，由 GitHub Actions 整理进对应的档案。
 
 - 档案在 `cards/` 里，每份是一个 Markdown 文件，也可以直接在网页上修改。
-- 从会话记录里整理出的修改会以 Pull Request 的形式出现，合并后生效。
+- 普通更新直接生效。手动补录、大幅改写和删除需要先核对 Pull Request。对话原文仅供本机预览；提交的说明会留在 Git 历史中。
 - 模型设置在 `contextcards.json`，API Key 存在仓库 Secrets 的 `CONTEXTCARDS_API_KEY` 里。
 - 完整说明见 [ContextCards](https://github.com/itsmaige/contextcards)。
 
@@ -18,7 +18,8 @@
   ```
 
 - [ ] **③ 模型测试**：第 ② 步结束时会自动测试，通过后这里会打勾。
-- **④ 手机（可选）**：在 ChatGPT 或 Claude 的设置里打开 GitHub 连接，授权时选择这个仓库，之后在对话里让它查阅档案即可（只读）。
+- [ ] **④ AI 读写验证**：运行 `ctx verify`，按提示提交测试资料，在新会话读回后再运行一次。
+- **手机（可选）**：在 ChatGPT 或 Claude 的设置里打开 GitHub 连接，授权时选择这个仓库，之后在对话里让它查阅档案即可（只读）。
 
 ## 档案
 

@@ -1,5 +1,5 @@
 // Turn raw session events into a compact, readable excerpt for the cloud model.
-import { redact } from "../shared/redact.mjs";
+import { redact, redactDeep } from "../shared/redact.mjs";
 
 const LIMITS = { user: 3000, assistant: 1500, submitted: 3000, tool: 300, total: 20000 };
 
@@ -30,7 +30,7 @@ function line(ev) {
  */
 export function dehydrate({ harness, cwd, events }) {
   if (!events.some((e) => e.role === "user")) return null;
-  let lines = events.map((e) => ({ role: e.role, text: line(e) }));
+  let lines = redactDeep(events).map((e) => ({ role: e.role, text: line(e) }));
   const total = () => lines.reduce((n, l) => n + l.text.length + 1, 0);
   // 1) drop tool lines from the middle, keeping the last ones
   if (total() > LIMITS.total) {

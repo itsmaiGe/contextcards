@@ -5,10 +5,17 @@ import path from "node:path";
 export const home = () => process.env.HOME || os.homedir();
 export const appDir = () => process.env.CONTEXTCARDS_DIR || path.join(home(), ".contextcards");
 export const configPath = () => path.join(appDir(), "config.json");
-export const statePath = () => path.join(appDir(), "state.json");
+export function scopeDir(cfg) {
+  if (![cfg?.userId, cfg?.repoId].every((n) => Number.isSafeInteger(n) && n > 0)) {
+    throw new Error("需要确认账号与私有仓库。请使用新版 ctx setup 重新连接。");
+  }
+  return path.join(appDir(), "archives", String(cfg.userId), String(cfg.repoId));
+}
+export const statePath = (cfg) => path.join(scopeDir(cfg), "state.json");
 export const logPath = () => path.join(appDir(), "collector.log");
-export const cacheDir = () => path.join(appDir(), "cache");
-export const outboxDir = () => path.join(appDir(), "outbox");
+export const cacheDir = (cfg) => path.join(scopeDir(cfg), "cache");
+export const outboxDir = (cfg) => path.join(scopeDir(cfg), "outbox");
+export const legacyOutbox = () => path.join(appDir(), "outbox");
 export const installedEntry = () => path.join(appDir(), "app", "ctx.mjs");
 
 /** The script AI tools and the background service should run: the installed copy if present, else this one. */

@@ -1,3 +1,4 @@
+import { redact } from "../../shared/redact.mjs";
 import fs from "node:fs";
 import path from "node:path";
 
@@ -68,6 +69,6 @@ export function textOf(content) {
 }
 
 export function tail(text, lines = 4, maxChars = 400) {
-  const t = String(text || "").trim().split("\n").slice(-lines).join("\n");
+  const t = redact(String(text || "")).trim().split("\n").slice(-lines).join("\n");
   return t.length > maxChars ? "…" + t.slice(-maxChars) : t;
 }

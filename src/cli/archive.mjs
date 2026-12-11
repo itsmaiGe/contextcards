@@ -4,35 +4,36 @@ import fs from "node:fs";
 import path from "node:path";
 import { INDEX_PATH, cardPath, filterIndex, inboxName, normalizeSlug, parseCard } from "../shared/cards.mjs";
 import { redact } from "../shared/redact.mjs";
-import { commitFiles, getFile, putFile } from "./github.mjs";
-import { cacheDir, outboxDir } from "./paths.mjs";
+import { assertPrivate, gh, getFile, putFile } from "./github.mjs";
+import { cacheDir, outboxDir, scopeDir } from "./paths.mjs";
 import { writePrivate } from "./config.mjs";
 
-const cacheFile = (rel) => path.join(cacheDir(), ...rel.split("/"));
+const cacheFile = (cfg, rel) => path.join(cacheDir(cfg), ...rel.split("/"));
 
-function readCache(rel) {
+function readCache(cfg, rel) {
   try {
-    return fs.readFileSync(cacheFile(rel), "utf8");
+    return fs.readFileSync(cacheFile(cfg, rel), "utf8");
   } catch {
     return null;
   }
 }
 
-function writeCache(rel, text) {
+function writeCache(cfg, rel, text) {
   try {
-    writePrivate(cacheFile(rel), text);
+    writePrivate(cacheFile(cfg, rel), text);
   } catch {}
 }
 
 async function fetchText(cfg, rel) {
   try {
+    await assertPrivate(cfg);
     const f = await getFile(cfg.token, cfg.repo, rel);
-    if (f) writeCache(rel, f.text);
-    else fs.rmSync(cacheFile(rel), { force: true });
+    if (f) writeCache(cfg, rel, f.text);
+    else fs.rmSync(cacheFile(cfg, rel), { force: true });
     return { text: f ? f.text : null, offline: false };
   } catch (e) {
     if (!e.network) throw e;
-    return { text: readCache(rel), offline: true, error: e };
+    return { text: readCache(cfg, rel), offline: true, error: e };
   }
 }
 
@@ -51,7 +52,8 @@ export async function getCards(cfg, slugs) {
   const missing = [];
   let offline = false;
   for (const raw of slugs) {
-    const slug = normalizeSlug(raw) || String(raw);
+    const slug = normalizeSlug(raw);
+    if (!slug) throw new Error("档案编号无效");
     const r = await fetchText(cfg, cardPath(slug));
     offline ||= r.offline;
     if (r.text == null) missing.push(slug);
@@ -62,57 +64,73 @@ export async function getCards(cfg, slugs) {
 
 function inboxItem(cfg, item) {
   return {
-    kind: item.kind || "note",
+    kind: item.kind,
+    require_review: item.kind === "session",
     content: redact(String(item.content || "")),
-    harness: String(item.harness || "").slice(0, 40),
-    cwd: redact(String(item.cwd || "")).slice(0, 500),
+    harness: redact(String(item.harness || "")).slice(0, 40),
     slug_hint: normalizeSlug(item.slug_hint || "") || "",
-    session_ref: String(item.session_ref || "").slice(0, 200),
-    device: cfg.device || "",
+    device: redact(cfg.device || ""),
     created_at: new Date().toISOString(),
   };
 }
 
-/** Send anything queued while offline. Returns the number sent. */
-export async function flushOutbox(cfg) {
-  let names = [];
+export function queued(dir) {
   try {
-    names = fs.readdirSync(outboxDir()).filter((n) => n.endsWith(".json")).sort();
-  } catch {
-    return 0;
+    return fs.readdirSync(dir).filter((n) => n.endsWith(".json")).sort();
+  } catch (e) {
+    if (e.code === "ENOENT") return [];
+    throw e;
   }
+}
+
+// Use the original filename on retry. A lost response can mean the commit
+// already landed, even if the organizer has since consumed the inbox file.
+async function deliver(cfg, name, text, retry) {
+  const rel = "inbox/" + name;
+  await assertPrivate(cfg);
+  if (retry) {
+    const history = await gh(cfg.token, "GET", "/repos/" + cfg.repo + "/commits?sha=main&per_page=1&path=" + encodeURIComponent(rel));
+    if (!Array.isArray(history)) throw new Error("无法确认提交历史，待发内容已保留");
+    if (history.length) return;
+  }
+  await putFile(cfg.token, cfg.repo, rel, text, "收件：提交变更说明");
+}
+
+export async function flushOutbox(cfg) {
+  const dir = outboxDir(cfg);
   let sent = 0;
-  for (const n of names) {
-    const f = path.join(outboxDir(), n);
-    const text = fs.readFileSync(f, "utf8");
-    await putFile(cfg.token, cfg.repo, `inbox/${n}`, text, `收件：${JSON.parse(text).harness || "ctx"}`);
-    fs.rmSync(f, { force: true });
+  for (const name of queued(dir)) {
+    const file = path.join(dir, name);
+    const text = fs.readFileSync(file, "utf8");
+    await deliver(cfg, name, text, true);
+    fs.rmSync(file, { force: true });
     sent++;
   }
   return sent;
 }
 
-/** Submit one note. Returns { path, queued }. */
-export async function submitNote(cfg, item) {
+async function send(cfg, item) {
+  scopeDir(cfg);
   const rel = inboxName(cfg.device);
-  const text = JSON.stringify(inboxItem(cfg, { ...item, kind: "note" }), null, 2) + "\n";
+  const text = JSON.stringify(inboxItem(cfg, item), null, 2) + "\n";
+  const name = path.basename(rel);
   try {
-    await flushOutbox(cfg).catch((e) => {
-      if (!e.network) throw e;
-    });
-    await putFile(cfg.token, cfg.repo, rel, text, `收件：${item.harness || "ctx"} 提交的变更`);
+    await flushOutbox(cfg);
+    await deliver(cfg, name, text, false);
     return { path: rel, queued: false };
   } catch (e) {
     if (!e.network) throw e;
-    writePrivate(path.join(outboxDir(), path.basename(rel)), text);
+    writePrivate(path.join(outboxDir(cfg), name), text);
     return { path: rel, queued: true };
   }
 }
 
-/** Upload several collected sessions in one commit. Throws when offline (the collector retries later). */
-export async function submitSessions(cfg, sessions) {
-  if (!sessions.length) return 0;
-  const files = sessions.map((s) => ({ path: inboxName(cfg.device), text: JSON.stringify(inboxItem(cfg, { ...s, kind: "session" }), null, 2) + "\n" }));
-  await commitFiles(cfg.token, cfg.repo, files, `收件：${sessions.length} 段会话记录（${cfg.device}）`);
-  return files.length;
+export function submitNote(cfg, item) {
+  return send(cfg, { ...item, kind: "note" });
+}
+
+// The only session write accepts a hand-written summary, never a log object.
+export function submitReview(cfg, summary) {
+  if (typeof summary !== "string" || !summary.trim() || summary.length > 3000) throw new Error("请填写 1–3000 字的补录说明");
+  return send(cfg, { content: summary.trim(), harness: "ctx", kind: "session" });
 }

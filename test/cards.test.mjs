@@ -40,9 +40,11 @@ describe("cards", () => {
 
   it("makes safe inbox names and fills config defaults", () => {
     expect(inboxName("Mai's Mac mini", new Date("2026-12-12T01:02:03.456Z"))).toMatch(/^inbox\/20261212T010203Z-mai-s-mac-mini-[a-z0-9]{1,6}\.json$/);
-    const c = parseConfig('{"model":{"name":"x"},"card_max_chars":10}');
-    expect(c.model).toEqual({ base_url: "https://api.deepseek.com/v1", name: "x" });
+    const c = parseConfig('{"model":{"name":"x","base_url":"https://example.org"},"card_max_chars":10}');
+    expect(c.model.base_url).toBe("https://example.org");
     expect(c.card_max_chars).toBe(800);
-    expect(parseConfig("not json").language).toBe("简体中文");
+    for (const input of ["not json", "{}", '{"model":{"name":"x"}}', JSON.stringify({ ...c, auto_apply_sessions: "false" })]) {
+      expect(() => parseConfig(input)).toThrow();
+    }
   });
 });

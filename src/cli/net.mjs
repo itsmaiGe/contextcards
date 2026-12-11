@@ -18,7 +18,7 @@ function nodeSupportsEnvProxy() {
 export function reexecWithProxy(proxy) {
   if (!proxy || proxy === "off" || process.env.NODE_USE_ENV_PROXY === "1") return;
   if (!/^https?:\/\//.test(proxy)) {
-    console.error(`代理地址需要以 http:// 开头，例如 http://127.0.0.1:7890（收到：${proxy}）`);
+    console.error("代理地址需要以 http:// 或 https:// 开头。");
     process.exit(1);
   }
   if (!nodeSupportsEnvProxy()) {

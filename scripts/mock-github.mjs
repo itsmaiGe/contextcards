@@ -5,6 +5,7 @@ import { openSealedBox } from "../src/cli/sealedbox.mjs";
 
 export function createMockGitHub({ port = 8798, repo = "me/my-contextcards", files = {} } = {}) {
   const state = {
+    meta: { id: 700, private: true, default_branch: "main", full_name: repo },
     files: new Map(Object.entries(files)),
     secrets: new Map(),
     workflowPerms: { default_workflow_permissions: "read", can_approve_pull_request_reviews: false },
@@ -45,14 +46,16 @@ export function createMockGitHub({ port = 8798, repo = "me/my-contextcards", fil
       if (p === "/login/oauth/access_token") return send(200, state.deviceApproved ? { access_token: state.token, token_type: "bearer" } : { error: "authorization_pending" });
 
       if (req.headers.authorization !== `Bearer ${state.token}`) return send(401, { message: "Bad credentials" });
-      if (p === "/user") return send(200, { login: "me" });
+      if (p === "/user") return send(200, { login: "me", id: 123 });
       if (p === "/user/installations") return send(200, { installations: [{ id: 1, app_slug: "contextcards" }] });
-      if (p === "/user/installations/1/repositories") return send(200, { repositories: [{ full_name: repo, private: true, default_branch: "main", html_url: `http://mock/${repo}` }] });
+      if (p === "/user/installations/1/repositories") return send(200, { repositories: [state.meta] });
 
       const base = `/repos/${repo}`;
       if (!p.startsWith(base)) return send(404, { message: "Not Found" });
       const rest = p.slice(base.length);
 
+      if (rest === "" && m === "GET") return send(200, state.meta);
+      if (rest === "/commits") return send(200, state.files.has(url.searchParams.get("path")) ? [{ sha: head() }] : []);
       if (rest.startsWith("/contents/")) {
         const rel = rest.slice("/contents/".length);
         const sha = (t) => `blob-${Buffer.from(t).length}-${Buffer.from(t).toString("base64").slice(0, 12)}`;
@@ -131,8 +134,10 @@ export function createMockGitHub({ port = 8798, repo = "me/my-contextcards", fil
         const run = { id: seq++, status: "completed", conclusion: "success", created_at: new Date().toISOString(), html_url: "http://mock/run" };
         state.runs.unshift(run);
         if (data.inputs?.task === "test") {
-          const ok = state.secrets.get("CONTEXTCARDS_API_KEY") === "test-key";
-          state.files.set(".contextcards/status.json", JSON.stringify({ model: { ok, name: "mock", at: new Date().toISOString(), error: ok ? "" : "API Key 无效" } }));
+          const record = JSON.parse(state.secrets.get("CONTEXTCARDS_API_KEY"));
+          const model = JSON.parse(state.files.get("contextcards.json")).model;
+          const ok = !!record.key && record.revision === model.revision && record.base_url === model.base_url && record.name === model.name && !state.failCloud;
+          state.files.set(".contextcards/status.json", JSON.stringify({ model: { ...model, ok, at: new Date().toISOString(), error: ok ? "" : "测试未通过" } }));
           if (!ok) run.conclusion = "failure";
         }
         return send(204);

@@ -1,3 +1,4 @@
+import { redact } from "../../shared/redact.mjs";
 import path from "node:path";
 import { walk, readJsonlFrom, stripInjected, textOf, tail } from "./common.mjs";
 import { home } from "../paths.mjs";
@@ -14,8 +15,10 @@ export const codex = {
   read(file, cursor) {
     const { items, offset } = readJsonlFrom(file, cursor.offset || 0);
     let cwd = cursor.cwd || "";
+    const directories = new Set();
     const events = [];
     for (const o of items) {
+      if (events.length && (o.type === "session_meta" || o.type === "turn_context")) directories.add(cwd);
       const p = o.payload ?? o;
       if ((o.type === "session_meta" || o.type === "turn_context") && p.cwd) cwd = p.cwd;
       if (o.type && o.type !== "response_item") continue;
@@ -41,13 +44,13 @@ export const codex = {
         } catch {
           cmd = typeof args === "string" ? args : "";
         }
-        events.push({ role: "tool", name: p.name || "tool", text: String(cmd || "").slice(0, 300), callId: p.call_id });
+        events.push({ role: "tool", name: p.name || "tool", text: redact(String(cmd || "")).slice(0, 300), callId: p.call_id });
       } else if (p.type === "function_call_output" || p.type === "custom_tool_call_output") {
         const out = typeof p.output === "string" ? p.output : textOf(p.output);
         const last = [...events].reverse().find((e) => e.role === "tool" && e.callId === p.call_id && !e.result);
         if (last) last.result = tail(out, 3, 300);
       }
     }
-    return { sessions: events.length ? [{ ref: path.basename(file, ".jsonl"), cwd, events }] : [], cursor: { offset, cwd } };
+    return { sessions: events.length ? [{ ref: path.basename(file, ".jsonl"), cwd, events, directories: [...directories] }] : [], cursor: { offset, cwd } };
   },
 };

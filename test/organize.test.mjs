@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url";
 import { describe, it, expect, beforeEach } from "vitest";
 import fs from "node:fs";
 import os from "node:os";
@@ -65,8 +66,8 @@ function mockApi() {
   return fn;
 }
 
-const config = parseConfig(JSON.stringify({ model: { base_url: "http://m", name: "test-model" }, timezone: "UTC" }));
-const model = { base_url: "http://m", name: "test-model", api_key: "k", free: false };
+const config = parseConfig(JSON.stringify({ model: { base_url: "https://m", name: "test-model" }, timezone: "UTC" }));
+const model = { base_url: "https://m", name: "test-model", api_key: "k", free: false };
 const ctxFor = (dir, extra) => ({ dir, repo: "me/cards", task: "organize", event: "push", payload: {}, config, model, log: () => {}, now: () => new Date("2026-12-12T08:00:00Z"), ...extra });
 
 beforeEach(() => {
@@ -76,7 +77,7 @@ beforeEach(() => {
   seed = path.join(tmp, "seed");
   git(tmp, "clone", "-q", remote, seed);
   git(seed, "checkout", "-q", "-b", "main");
-  const tpl = new URL("../template/", import.meta.url).pathname;
+  const tpl = fileURLToPath(new URL("../template/", import.meta.url));
   fs.cpSync(tpl, seed, { recursive: true });
   seedPush({}, "template");
 });
@@ -122,7 +123,8 @@ describe("organizer", () => {
     const pr = api.calls.find((c) => c.method === "POST" && c.path === "/repos/me/cards/pulls");
     expect(pr.body).toMatchObject({ head: branch, base: "main" });
     expect(pr.body.title).toBe("待确认：修改 infra/home-router");
-    expect(pr.body.body).toContain("信道改为 36");
+    expect(pr.body.body).toContain("Files changed");
+    expect(pr.body.body).not.toContain("信道改为 36");
     expect(remoteFile("inbox/20261212T010000Z-mac-bbbb.json")).toBe(null);
     // the branch only differs from main in the card
     expect(git(remote, "diff", "--name-only", `main...${branch}`)).toBe("cards/infra/home-router.md");
@@ -136,12 +138,12 @@ describe("organizer", () => {
     });
     const api = mockApi();
     api.prFails = true;
-    await runAction(ctxFor(checkout(), { llm, api }));
+    await expect(runAction(ctxFor(checkout(), { llm, api }))).rejects.toThrow(/Pull Request/);
     expect(remoteFile("inbox/20261212T020000Z-mac-cccc.json")).not.toBe(null);
     const status = JSON.parse(remoteFile(".contextcards/status.json"));
     expect(status.pr_error).toBe("仓库设置不允许 GitHub Actions 创建 Pull Request");
     expect(remoteFile("README.md")).toContain("无法创建修改提议");
-    expect(api.calls.some((c) => c.method === "DELETE" && c.path.includes("contextcards/20261212T020000Z-mac-cccc"))).toBe(true);
+    expect(api.calls.some((c) => c.method === "DELETE" && c.path.includes("contextcards/20261212T020000Z-mac-cccc"))).toBe(false);
   });
 
   it("retries temporary model errors later and stops on a bad key", async () => {
@@ -150,6 +152,8 @@ describe("organizer", () => {
     await runAction(ctxFor(checkout(), { llm: flaky, api: mockApi() }));
     const it1 = JSON.parse(remoteFile("inbox/20261212T030000Z-mac-dddd.json"));
     expect(it1.attempts).toBe(1);
+    expect(remoteFile("README.md")).toContain("待重试 1");
+    expect(remoteFile("README.md")).not.toContain("没有需要修改");
     expect(it1.retry_after).toBe("2026-12-12T08:02:00.000Z");
 
     const bad = mockLlm({ route: () => { throw new LlmError("模型接口返回 401：bad key", false, 401); } });
@@ -175,8 +179,8 @@ describe("organizer", () => {
     const status = JSON.parse(remoteFile(".contextcards/status.json"));
     expect(status.model).toMatchObject({ ok: true, name: "test-model" });
     const readme = remoteFile("README.md");
-    expect(readme).toContain("<summary>开始使用（已完成）</summary>");
-    expect(readme).toContain("- [x] **② 连接电脑**：已连接 mac");
+    expect(readme).not.toContain("开始使用（已完成）");
+    expect(readme).toContain("- [ ] **② 连接电脑**");
 
     const failing = mockLlm({ test: () => { throw new LlmError("模型接口返回 404：no such model", false, 404); } });
     await expect(runAction(ctxFor(checkout(), { task: "test", llm: failing, api: mockApi() }))).rejects.toThrow(/模型测试没有通过/);
@@ -191,5 +195,81 @@ describe("organizer", () => {
     await runAction(ctxFor(checkout(), { event: "pull_request", payload: { action: "closed", pull_request: { head: { ref: "contextcards/x" } } }, llm: mockLlm({}), api }));
     expect(api.calls.some((c) => c.method === "DELETE" && c.path === "/repos/me/cards/git/refs/heads/contextcards/x")).toBe(true);
     expect(git(remote, "rev-parse", "main")).toBe(head);
+  });
+});
+
+describe("review and recovery", () => {
+  const slug = "projects/demo";
+  const target = { action: "update", slug };
+  const old = "## 现状\n" + "资料".repeat(990) + "\n必须保留 /opt/demo 和 8080";
+  const file = "cards/" + slug + ".md";
+  const inbox = "inbox/check.json";
+  const run = async (route, merge, extra = {}) => {
+    seedPush({ [file]: old, [inbox]: item("note", "synthetic input") });
+    const api = mockApi();
+    const llm = mockLlm({ route: () => route, merge: () => merge });
+    const result = await runAction(ctxFor(checkout(), { api, llm, ...extra }));
+    return { ...result, pr: api.calls.find((x) => x.method === "POST") };
+  };
+  it.each([{}, { targets: [{}] }, { targets: [target, target] }])("keeps malformed routing results %#", async (route) => {
+    const { status } = await run(route);
+    expect(status.queue.waiting).toBe(1);
+    expect(remoteFile(inbox)).not.toBeNull();
+    expect(remoteFile(file)).toBe(old);
+  });
+  it.each([{ no_change: false }, { body_md: "x".repeat(4000) }])("never truncates or consumes an invalid merge %#", async (answer) => {
+    const { status } = await run({ targets: [target] }, answer);
+    expect(status.queue.waiting).toBe(1);
+    expect(remoteFile(file)).toBe(old);
+  });
+  it.each(["新", old.replace("8080", "8081"), "x".repeat(2070)])("sends destructive updates to review %#", async (body_md) => {
+    const { pr } = await run({ targets: [target] }, { body_md });
+    expect(pr.body.body).not.toContain("synthetic input");
+    expect(remoteFile(file)).toBe(old);
+    expect(remoteFile(file, pr.body.head)).toContain(body_md);
+  });
+  it("accepts small additions", async () => {
+    const { pr } = await run({ targets: [target] }, { body_md: old + "\n新信息" });
+    expect(pr).toBeUndefined();
+    expect(remoteFile(file)).toContain("新信息");
+  });
+  it("never directly deletes a card", async () => {
+    const { pr } = await run({ targets: [{ ...target, action: "delete" }] });
+    expect(remoteFile(file)).toBe(old);
+    expect(remoteFile(file, pr.body.head)).toBeNull();
+  });
+  it("does not mark a negative test as successful", async () => {
+    await expect(runAction(ctxFor(checkout(), { task: "test", api: mockApi(), llm: async () => ({ ok: false }) }))).rejects.toThrow();
+    expect(JSON.parse(remoteFile(".contextcards/status.json")).model.ok).toBe(false);
+  });
+  it("reports work remaining after the processing limit", async () => {
+    seedPush(Object.fromEntries(Array.from({ length: 21 }, (_, i) => ["inbox/" + i + ".json", item("note", "test")])));
+    const { status } = await runAction(ctxFor(checkout(), { api: mockApi(), llm: async () => ({ targets: [] }) }));
+    expect(status.queue.pending).toBe(1);
+    expect(status.last_run.processed).toBe(20);
+  });
+});
+
+describe("legacy inputs and interrupted updates", () => {
+  it("never applies a session without review, including a formerly enabled auto setting", async () => {
+    seedPush({ "inbox/manual.json": item("session", "typed summary", { require_review: true }) });
+    const llm = mockLlm({ route: () => ({ targets: [{ action: "create", slug: "projects/a" }] }), merge: () => ({ body_md: "Summary" }) });
+    const api = mockApi();
+    await runAction(ctxFor(checkout(), { llm, api, config: { ...config, auto_apply_sessions: true } }));
+    expect(remoteFile("cards/projects/a.md")).toBeNull();
+    expect(remoteFile("cards/projects/a.md", "contextcards/manual")).toContain("Summary");
+  });
+  it("preserves malformed input and reports it", async () => {
+    seedPush({ "inbox/broken.json": "bad data" });
+    await expect(runAction(ctxFor(checkout(), { api: mockApi(), llm: mockLlm({}) }))).rejects.toThrow(/格式错误/);
+    expect(remoteFile("inbox/broken.json")).toBe("bad data");
+    expect(remoteFile("README.md")).toContain("格式错误");
+  });
+  it("does not invoke the model before that revision has passed cloud testing", async () => {
+    seedPush({ "inbox/pending.json": item("note", "sample") });
+    const llm = mockLlm({});
+    await expect(runAction(ctxFor(checkout(), { api: mockApi(), llm, model: { ...model, revision: "new" } }))).rejects.toThrow(/尚未/);
+    expect(llm.calls).toHaveLength(0);
+    expect(remoteFile("inbox/pending.json")).not.toBeNull();
   });
 });

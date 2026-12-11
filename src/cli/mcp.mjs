@@ -1,4 +1,5 @@
 // MCP server over stdio (newline-delimited JSON-RPC). AI tools start it as `ctx mcp`.
+import { observeCheck } from "./verify.mjs";
 import readline from "node:readline";
 import { CATEGORIES, renderCard } from "../shared/cards.mjs";
 import { getCards, listCards, submitNote } from "./archive.mjs";
@@ -38,7 +39,7 @@ export const TOOL_DEFS = [
     name: "submit_update",
     title: "提交变更",
     description:
-      "在你改动了用户的设备、服务器、服务、项目的状态，或用户说明了新的长期偏好之后调用。用几行文字写清最终结果与现状（是什么、在哪、怎么用、不能做什么），不写过程，不写任何密码、token、密钥。提交后会自动合并进对应档案。",
+      "在你改动了用户的设备、服务器、服务、项目的状态，或用户说明了新的长期偏好之后调用。用几行文字写清最终结果与现状（是什么、在哪、怎么用、不能做什么），不写过程，不写任何密码、token、密钥。普通更新会直接生效，大幅改动需用户确认。",
     inputSchema: {
       type: "object",
       properties: {
@@ -66,6 +67,7 @@ export async function callTool(cfg, name, args = {}) {
     const slugs = Array.isArray(args.slugs) ? args.slugs.slice(0, 5) : [];
     if (!slugs.length) throw new Error("slugs 不能为空");
     const { found, missing, offline } = await getCards(cfg, slugs);
+    if (!offline) for (const card of found) observeCheck(cfg, "read", card.body);
     const parts = found.map((c) => renderCard(c));
     if (missing.length) parts.push(`未找到：${missing.join("、")}（可先用 list_cards 查看目录）`);
     return parts.join("\n\n---\n\n") + (offline ? OFFLINE_NOTE : "");
@@ -73,8 +75,10 @@ export async function callTool(cfg, name, args = {}) {
   if (name === "submit_update") {
     const summary = String(args.summary || "").trim();
     if (summary.length < 10) throw new Error("summary 太短，请写清最终状态");
-    const r = await submitNote(cfg, { content: summary.slice(0, 6000), slug_hint: args.slug, cwd: args.cwd, harness: args.tool || "MCP" });
-    return r.queued ? "已收到。暂时连不上 GitHub，已存在本机，联网后会自动提交。" : `已提交（${r.path}），一两分钟内会整理进档案。`;
+    if (summary.length > 6000) throw new Error("说明超过 6000 字，请精简后提交");
+    const r = await submitNote(cfg, { content: summary, slug_hint: args.slug, cwd: args.cwd, harness: args.tool || "MCP" });
+    observeCheck(cfg, "submit", summary);
+    return r.queued ? "已收到。暂时连不上 GitHub，已存在本机，联网后运行 ctx sync 或再次提交时补交。" : `已提交（${r.path}），整理后请检查档案或修改提议。`;
   }
   throw new Error(`未知工具：${name}`);
 }

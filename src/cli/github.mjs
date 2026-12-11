@@ -1,4 +1,5 @@
 // GitHub access for ctx: device login (GitHub App "ContextCards"), contents, secrets, workflow runs.
+import { scopeDir } from "./paths.mjs";
 import { encryptSecret } from "./sealedbox.mjs";
 import { CONFIG_PATH, WORKFLOW_FILE } from "../shared/cards.mjs";
 
@@ -28,7 +29,7 @@ export function networkHint() {
 
 async function request(url, init, what) {
   try {
-    return await fetch(url, { ...init, signal: AbortSignal.timeout(init.timeout || 30_000) });
+    return await fetch(url, { ...init, redirect: "error", signal: AbortSignal.timeout(init.timeout || 30_000) });
   } catch (e) {
     const why = e?.name === "TimeoutError" ? "超时" : e?.cause?.code || e?.cause?.message || e?.message;
     throw new GhError(`连不上 GitHub（${what}：${why}）。${networkHint()}`, 0, { network: true });
@@ -119,9 +120,23 @@ export async function installedRepos(token) {
   for (const i of inst?.installations || []) {
     if (i.app_slug && i.app_slug !== APP.slug) continue;
     const r = await gh(token, "GET", `/user/installations/${i.id}/repositories?per_page=100`);
-    for (const repo of r?.repositories || []) out.push({ full_name: repo.full_name, private: repo.private, default_branch: repo.default_branch, html_url: repo.html_url });
+    for (const repo of r?.repositories || []) out.push({ id: repo.id, full_name: repo.full_name, private: repo.private, visibility: repo.visibility, default_branch: repo.default_branch, html_url: repo.html_url });
   }
   return out;
+}
+
+export function eligible(repo) {
+  return repo?.private === true && (!repo.visibility || repo.visibility === "private") && repo.default_branch === "main" && Number.isSafeInteger(repo.id) && repo.id > 0;
+}
+
+export async function assertPrivate(cfg) {
+  scopeDir(cfg);
+  const user = await gh(cfg.token, "GET", "/user");
+  if (user?.id !== cfg.userId) throw new GhError("GitHub 账号已改变，请重新运行 ctx setup。");
+  const repo = await gh(cfg.token, "GET", "/repos/" + cfg.repo);
+  if (!eligible(repo) || repo.id !== cfg.repoId || repo.full_name !== cfg.repo) {
+    throw new GhError("档案库身份、私有状态或 main 默认分支无法确认，已停止。请检查后运行 ctx setup。");
+  }
 }
 
 export async function isArchive(token, repo) {
@@ -151,38 +166,20 @@ export async function deleteFile(token, repo, path, message) {
   return true;
 }
 
-/** Add several files in a single commit on main. */
-export async function commitFiles(token, repo, files, message) {
-  for (let i = 0; i < 3; i++) {
-    const ref = await gh(token, "GET", `/repos/${repo}/git/ref/heads/main`);
-    const parent = ref.object.sha;
-    const base = await gh(token, "GET", `/repos/${repo}/git/commits/${parent}`);
-    const tree = await gh(token, "POST", `/repos/${repo}/git/trees`, {
-      body: { base_tree: base.tree.sha, tree: files.map((f) => ({ path: f.path, mode: "100644", type: "blob", content: f.text })) },
-    });
-    const commit = await gh(token, "POST", `/repos/${repo}/git/commits`, { body: { message, tree: tree.sha, parents: [parent] } });
-    try {
-      await gh(token, "PATCH", `/repos/${repo}/git/refs/heads/main`, { body: { sha: commit.sha } });
-      return commit.sha;
-    } catch (e) {
-      if (e.status !== 422 || i === 2) throw e; // main moved meanwhile; try again on top of it
-    }
-  }
-}
-
 // ---------- settings, secrets, workflow ----------
 
-/** Let the workflow open pull requests and tidy merged branches. */
-export async function prepareRepo(token, repo) {
+/** Allow PRs only on a verified archive. Do not change unrelated repository settings. */
+export async function prepareRepo(cfg) {
+  await assertPrivate(cfg);
+  const { token, repo } = cfg;
   const perms = await gh(token, "GET", `/repos/${repo}/actions/permissions`);
-  if (perms && perms.enabled === false) await gh(token, "PUT", `/repos/${repo}/actions/permissions`, { body: { enabled: true, allowed_actions: "all" } });
+  if (perms?.enabled !== true) throw new GhError("仓库未开启 GitHub Actions，请先在仓库设置中确认。");
   const wf = await gh(token, "GET", `/repos/${repo}/actions/permissions/workflow`);
   if (!wf?.can_approve_pull_request_reviews) {
     await gh(token, "PUT", `/repos/${repo}/actions/permissions/workflow`, {
       body: { default_workflow_permissions: wf?.default_workflow_permissions || "read", can_approve_pull_request_reviews: true },
     });
   }
-  await gh(token, "PATCH", `/repos/${repo}`, { body: { delete_branch_on_merge: true } }).catch(() => undefined);
 }
 
 export async function secretExists(token, repo, name = SECRET_NAME) {

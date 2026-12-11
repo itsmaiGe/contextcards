@@ -22,7 +22,7 @@ function readJson(p, fallback) {
 
 export function writePrivate(p, data) {
   fs.mkdirSync(path.dirname(p), { recursive: true, mode: 0o700 });
-  const tmp = `${p}.${process.pid}.tmp`;
+  const tmp = p + "." + crypto.randomUUID() + ".tmp";
   fs.writeFileSync(tmp, typeof data === "string" ? data : JSON.stringify(data, null, 2) + "\n", { mode: 0o600 });
   fs.renameSync(tmp, p);
 }
@@ -37,12 +37,12 @@ export function saveConfig(c) {
   writePrivate(configPath(), c);
 }
 
-export function loadState() {
-  return readJson(statePath(), { initializedAt: null, cursors: {}, lastUpload: null, lastError: null, uploads: 0 });
+export function loadState(cfg) {
+  return readJson(statePath(cfg), { initializedAt: null, cursors: {} });
 }
 
-export function saveState(s) {
-  writePrivate(statePath(), s);
+export function saveState(cfg, s) {
+  writePrivate(statePath(cfg), s);
 }
 
 export function removeAppDir() {
