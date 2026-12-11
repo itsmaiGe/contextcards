@@ -66,7 +66,7 @@ export async function callTool(cfg, name, args = {}) {
     const slugs = Array.isArray(args.slugs) ? args.slugs.slice(0, 5) : [];
     if (!slugs.length) throw new Error("slugs 不能为空");
     const { found, missing, offline } = await getCards(cfg, slugs);
-    const parts = found.map(renderCard);
+    const parts = found.map((c) => renderCard(c));
     if (missing.length) parts.push(`未找到：${missing.join("、")}（可先用 list_cards 查看目录）`);
     return parts.join("\n\n---\n\n") + (offline ? OFFLINE_NOTE : "");
   }

@@ -285,7 +285,7 @@ async function main() {
       if (!args._[1]) return console.error("用法：ctx show infra/home-router");
       const r = await getCards(cfg, [args._[1]]);
       if (!r.found.length) return console.log(`没有找到 ${args._[1]}`);
-      return console.log(renderCard(r.found[0]));
+      return console.log(renderCard(r.found[0], (iso) => fmtTime(iso, Intl.DateTimeFormat().resolvedOptions().timeZone)));
     }
     case "ignore":
     case "unignore": {

@@ -3311,14 +3311,14 @@ function parseCard(text, slug) {
     body
   };
 }
-function renderCard(card) {
+function renderCard(card, fmtUpdated = (iso) => `${iso.slice(0, 16).replace("T", " ")} UTC`) {
   const head = [
     `# ${card.title}`,
     "",
     `- \u6863\u6848\u7F16\u53F7\uFF1A\`${card.slug}\``,
     card.summary ? `- \u7B80\u4ECB\uFF1A${card.summary}` : "",
     card.tags?.length ? `- \u6807\u7B7E\uFF1A${card.tags.join("\u3001")}` : "",
-    card.updated ? `- \u6700\u540E\u66F4\u65B0\uFF1A${card.updated.slice(0, 16).replace("T", " ")} UTC` : ""
+    card.updated ? `- \u6700\u540E\u66F4\u65B0\uFF1A${fmtUpdated(card.updated)}` : ""
   ].filter(Boolean);
   return `${head.join("\n")}
 
@@ -4729,7 +4729,7 @@ ${lines.join("\n")}${offline ? OFFLINE_NOTE : ""}`;
     const slugs = Array.isArray(args.slugs) ? args.slugs.slice(0, 5) : [];
     if (!slugs.length) throw new Error("slugs \u4E0D\u80FD\u4E3A\u7A7A");
     const { found, missing, offline } = await getCards(cfg, slugs);
-    const parts = found.map(renderCard);
+    const parts = found.map((c) => renderCard(c));
     if (missing.length) parts.push(`\u672A\u627E\u5230\uFF1A${missing.join("\u3001")}\uFF08\u53EF\u5148\u7528 list_cards \u67E5\u770B\u76EE\u5F55\uFF09`);
     return parts.join("\n\n---\n\n") + (offline ? OFFLINE_NOTE : "");
   }
@@ -5413,7 +5413,7 @@ async function main() {
       if (!args._[1]) return console.error("\u7528\u6CD5\uFF1Actx show infra/home-router");
       const r = await getCards(cfg, [args._[1]]);
       if (!r.found.length) return console.log(`\u6CA1\u6709\u627E\u5230 ${args._[1]}`);
-      return console.log(renderCard(r.found[0]));
+      return console.log(renderCard(r.found[0], (iso) => fmtTime(iso, Intl.DateTimeFormat().resolvedOptions().timeZone)));
     }
     case "ignore":
     case "unignore": {

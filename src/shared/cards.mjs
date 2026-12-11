@@ -88,14 +88,14 @@ export function serializeCard(card) {
 }
 
 /** Markdown shown to AI tools when they read a card. */
-export function renderCard(card) {
+export function renderCard(card, fmtUpdated = (iso) => `${iso.slice(0, 16).replace("T", " ")} UTC`) {
   const head = [
     `# ${card.title}`,
     "",
     `- 档案编号：\`${card.slug}\``,
     card.summary ? `- 简介：${card.summary}` : "",
     card.tags?.length ? `- 标签：${card.tags.join("、")}` : "",
-    card.updated ? `- 最后更新：${card.updated.slice(0, 16).replace("T", " ")} UTC` : "",
+    card.updated ? `- 最后更新：${fmtUpdated(card.updated)}` : "",
   ].filter(Boolean);
   return `${head.join("\n")}\n\n${card.body}\n`;
 }
