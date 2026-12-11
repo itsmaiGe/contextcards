@@ -1,5 +1,6 @@
 // One-shot Cloudflare setup: login, create D1 + KV, set passcode, migrate, deploy.
 // Usage: npm run setup -- [--domain ctx.example.com]
+// Optional: CONTEXTCARDS_PASSCODE=... sets the panel passcode without prompting.
 import { execFileSync, spawnSync } from "node:child_process";
 import crypto from "node:crypto";
 import fs from "node:fs";
@@ -9,15 +10,19 @@ import { fileURLToPath } from "node:url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const workerDir = path.join(root, "worker");
-const configFile = path.join(workerDir, "wrangler.jsonc");
+const templateFile = path.join(workerDir, "wrangler.jsonc");
+// Account-specific IDs and the domain go into a git-ignored copy so the template stays clean.
+const configFile = path.join(workerDir, "wrangler.deploy.jsonc");
 const wranglerBin = path.join(root, "node_modules", ".bin", "wrangler");
 const args = process.argv.slice(2);
 const domain = args.includes("--domain") ? args[args.indexOf("--domain") + 1] : "";
 
-const run = (a, opts = {}) => execFileSync(wranglerBin, a, { cwd: workerDir, encoding: "utf8", stdio: ["pipe", "pipe", "pipe"], ...opts });
+const withConfig = (a) => (["whoami", "login", "d1", "kv"].includes(a[0]) && !(a[0] === "d1" && a[1] === "migrations") ? a : [...a, "--config", configFile]);
+const run = (a, opts = {}) => execFileSync(wranglerBin, withConfig(a), { cwd: workerDir, encoding: "utf8", stdio: ["pipe", "pipe", "pipe"], ...opts });
 const step = (msg) => console.log(`\n▸ ${msg}`);
 
 function readConfig() {
+  if (!fs.existsSync(configFile)) fs.copyFileSync(templateFile, configFile);
   return fs.readFileSync(configFile, "utf8");
 }
 function writeConfig(text) {
@@ -103,8 +108,8 @@ async function main() {
   if (secrets.some((s) => s.name === "ADMIN_PASSCODE") && !args.includes("--reset-passcode")) {
     console.log("已设置过，保持不变（要重设请加 --reset-passcode）");
   } else {
-    let pass = "";
-    if (process.stdin.isTTY) {
+    let pass = (process.env.CONTEXTCARDS_PASSCODE || "").trim();
+    if (!pass && process.stdin.isTTY) {
       const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
       pass = (await rl.question("输入管理口令（至少 12 位；直接回车则自动生成）：")).trim();
       rl.close();

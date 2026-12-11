@@ -120,7 +120,7 @@ interface MergeResult {
 
 async function merge(s: Settings, card: Card | null, target: Target, item: InboxItem): Promise<MergeResult | null> {
   const raw = await chatJson(s, mergeSystem(s.card_language, s.card_max_chars), mergeUser(card, target.slug, target.title, item), {
-    maxTokens: Math.min(16000, Math.ceil(s.card_max_chars * 1.5) + 1000),
+    maxTokens: Math.min(20000, Math.ceil(s.card_max_chars * 1.5) + 4000),
   });
   if (raw?.no_change === true) return null;
   const body = typeof raw?.body_md === "string" ? raw.body_md.trim() : "";
@@ -139,7 +139,7 @@ async function merge(s: Settings, card: Card | null, target: Target, item: Inbox
 /** Process one inbox item. Returns a human-readable result line. */
 async function processItem(env: Env, s: Settings, item: InboxItem): Promise<string> {
   const index = await cardIndex(env.DB);
-  const routed = await chatJson(s, ROUTER_SYSTEM, routerUser(index, item), { maxTokens: 1500 });
+  const routed = await chatJson(s, ROUTER_SYSTEM, routerUser(index, item), { maxTokens: 4000 });
   const targets = parseTargets(routed, item);
   if (!targets.length) return "无需改动";
   const results: string[] = [];

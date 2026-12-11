@@ -70,8 +70,12 @@ export async function chatJson(s: Settings, system: string, user: string, opts: 
     } catch {
       throw new LlmError("模型接口返回的不是 JSON", true);
     }
-    const content = data?.choices?.[0]?.message?.content;
-    if (typeof content !== "string" || !content.trim()) throw new LlmError("模型没有返回内容", true);
+    const choice = data?.choices?.[0];
+    const content = choice?.message?.content;
+    if (typeof content !== "string" || !content.trim()) {
+      if (choice?.finish_reason === "length") throw new LlmError("模型输出长度用完了还没给出答案（思考型模型会先消耗一部分长度）", true);
+      throw new LlmError("模型没有返回内容", true);
+    }
     return extractJson(content);
   };
   try {

@@ -299,7 +299,7 @@ async function route(req: Request, env: Env, ctx: ExecutionContext): Promise<Res
     const s = await loadSettings(env);
     try {
       const started = Date.now();
-      const r = await chatJson(s, 'Reply with JSON only: {"ok": true}', "ping", { maxTokens: 50, timeoutMs: 30_000 });
+      const r = await chatJson(s, 'Reply with JSON only: {"ok": true}', "ping", { maxTokens: 2000, timeoutMs: 60_000 });
       return json({ ok: r?.ok === true, ms: Date.now() - started });
     } catch (e) {
       return json({ ok: false, error: String((e as Error).message) });

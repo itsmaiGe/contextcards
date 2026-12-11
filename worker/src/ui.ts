@@ -116,8 +116,8 @@ function renderLogin(msg) {
 function shell() {
   const o = state.overview || {};
   const tabs = [["proposals", "待确认", o.proposals], ["cards", "档案"], ["activity", "最近变更"], ["devices", "设备与连接"], ["settings", "设置"]];
-  $("#app").innerHTML = '<header><b>ContextCards</b><nav>' + tabs.map(([k, n, c]) => '<a data-tab="' + k + '" class="' + (state.tab === k ? "on" : "") + '">' + n + (c ? '<span class="badge">' + c + "</span>" : "") + "</a>").join("") + '</nav><div class="right"><button id="logout">退出</button></div></header><main id="main"></main>';
-  document.querySelectorAll("nav a").forEach(a => a.onclick = () => { state.tab = a.dataset.tab; state.open = null; route(); });
+  $("#app").innerHTML = '<header><b>ContextCards</b><nav>' + tabs.map(([k, n, c]) => '<a href="#' + k + '" data-tab="' + k + '" class="' + (state.tab === k ? "on" : "") + '"' + (state.tab === k ? ' aria-current="page"' : "") + '>' + n + (c ? '<span class="badge">' + c + "</span>" : "") + "</a>").join("") + '</nav><div class="right"><button id="logout">退出</button></div></header><main id="main"></main>';
+  document.querySelectorAll("nav a").forEach(a => a.onclick = (e) => { e.preventDefault(); state.tab = a.dataset.tab; state.open = null; route(); });
   $("#logout").onclick = async () => { await api("logout", { method: "POST" }); renderLogin(); };
 }
 

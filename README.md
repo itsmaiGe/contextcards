@@ -50,6 +50,8 @@ npm run setup
 npm run setup -- --domain ctx.example.com
 ```
 
+这台电脑上的部署信息（数据库 ID、域名）写在 `worker/wrangler.deploy.jsonc`，这个文件不进 git。想不在屏幕上显示口令，可以先设置环境变量 `CONTEXTCARDS_PASSCODE` 再运行 `setup`。以后更新代码后运行 `npm run deploy` 重新部署。
+
 部署后打开面板网址，用管理口令登录，在「设置」里选择模型服务、填写 API Key，点「测试模型连接」。
 
 ## 连接电脑
@@ -123,7 +125,7 @@ ctx disconnect                      移除全部配置、后台服务和本地�
 
 ```bash
 cd worker
-npx wrangler delete
+npx wrangler delete --name contextcards
 npx wrangler d1 delete contextcards
 npx wrangler kv namespace delete --namespace-id <KV 的 ID>
 ```
