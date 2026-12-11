@@ -1,6 +1,6 @@
 {
   "name": "contextcards",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "ContextCards local collector: connects AI coding tools to your ContextCards server and uploads redacted session summaries.",
   "type": "module",
   "bin": {

@@ -12,7 +12,7 @@
 <p align="center">
   <img alt="Cloudflare" src="https://img.shields.io/badge/Cloudflare-免费版就够-F38020?style=flat-square">
   <img alt="MCP" src="https://img.shields.io/badge/MCP-Codex%20%7C%20Claude%20%7C%20Gemini%20%7C%20ChatGPT-5B6F9A?style=flat-square">
-  <img alt="Version" src="https://img.shields.io/badge/version-0.4.0-8A7F72?style=flat-square">
+  <img alt="Version" src="https://img.shields.io/badge/version-0.4.1-8A7F72?style=flat-square">
   <img alt="License" src="https://img.shields.io/badge/license-MIT-5B6F9A?style=flat-square">
 </p>
 
@@ -21,7 +21,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/home.png" alt="总览" width="100%">
+  <img src="docs/home.png" alt="档案" width="100%">
 </p>
 
 ## 简介
@@ -46,19 +46,19 @@ ContextCards 把你的设备、服务器、项目和使用习惯整理成一张�
 - **云端整理**：使用你选择的模型（支持任意 OpenAI 兼容接口，低价模型即可），API Key 只需在网页面板中填写一次
 - **本地只做采集和脱敏**：电脑上的 `ctx` 不调用模型，上传前去除密码、Key 等内容，云端保存前再处理一次
 - **一行命令连接电脑**：在面板生成命令，复制到终端运行即可安装，之后自动更新
-- **网页面板**：暖灰、纯白、深色三套主题；手机上使用底部标签栏
+- **网页面板**：浅色、深色两套主题；手机上使用底部标签栏
 - **不需要域名**：可以直接使用 Cloudflare 提供的 `workers.dev` 地址，也可以绑定自己的域名
 
 ## 截图
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/cards.png" alt="档案"><p align="center"><sub>档案</sub></p></td>
+    <td width="50%"><img src="docs/pending.png" alt="待确认"><p align="center"><sub>待确认</sub></p></td>
     <td width="50%"><img src="docs/card-dark.png" alt="深色模式"><p align="center"><sub>深色模式</sub></p></td>
   </tr>
   <tr>
-    <td width="50%"><img src="docs/pending.png" alt="待确认"><p align="center"><sub>待确认</sub></p></td>
     <td width="50%"><img src="docs/devices.png" alt="设备与连接"><p align="center"><sub>设备与连接</sub></p></td>
+    <td width="50%"><img src="docs/settings.png" alt="设置"><p align="center"><sub>设置</sub></p></td>
   </tr>
 </table>
 

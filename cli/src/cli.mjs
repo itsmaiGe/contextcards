@@ -14,7 +14,7 @@ import { fetchBundle, writeBundle, launcherLinks } from "./update.mjs";
 import { home } from "./paths.mjs";
 import { checkServer, envProxy, reexecWithProxy } from "./net.mjs";
 
-const VERSION = "0.4.0";
+const VERSION = "0.4.1";
 
 const HELP = `ContextCards ${VERSION}
 

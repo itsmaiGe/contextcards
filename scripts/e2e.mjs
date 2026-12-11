@@ -152,8 +152,6 @@ try {
   const sec = await panel("cards/prefs/secrets-test", { method: "PUT", body: JSON.stringify({ title: "t", summary: "", tags: [], body_md: `token: ${"Zq9".repeat(8)}`, expected_version: 0 }) });
   check(sec.data.card && !sec.data.card.body_md.includes("Zq9Zq9") && sec.data.card.body_md.includes("[REDACTED]"), "写入档案前再次脱敏");
   check((await panel("cards/prefs/secrets-test", { method: "DELETE" })).status === 200, "删除档案");
-  const stats = await panel("stats");
-  check(stats.status === 200 && stats.data.daily?.revisions && stats.data.categories && Array.isArray(stats.data.devices), "总览统计接口正常");
 
   console.log("OAuth（手机/网页连接器）");
   const prm = await fetch(`${BASE}/.well-known/oauth-protected-resource/mcp`).then((x) => x.json()).catch(() => null);
