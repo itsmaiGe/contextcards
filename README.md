@@ -39,9 +39,10 @@ AI 通过 MCP 能用的工具只有三个：`list_cards`（列目录）、`get_c
 
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/itsmaiGe/contextcards)
 
-1. 点上面的按钮，登录 Cloudflare，按提示连接 GitHub。
+1. 点上面的按钮，登录 Cloudflare。
 2. 在设置页里：
-   - 数据库（DB）和授权存储（OAUTH_KV）保持默认名字即可，会自动创建；
+   - 「Git 帐户」点「新建 GitHub 连接」，授权 Cloudflare 在你的 GitHub 里创建代码副本（必需，只需授权一次）；
+   - 数据库（DB）和授权存储（OAUTH_KV）保持「新建」即可，会自动创建；
    - `ADMIN_PASSCODE` 填一个**至少 12 位**的管理口令，存进密码管理器。
 3. 点「创建并部署」，等一两分钟。完成后会显示网址，形如 `https://contextcards.你的名字.workers.dev`。
 
@@ -105,8 +106,8 @@ npm run setup
 ### 绑定自己的域名
 
 1. 域名需要托管在部署 ContextCards 的同一个 Cloudflare 账号里。
-2. Cloudflare 后台 →「Workers 和 Pages」→ 选择 `contextcards` →「设置」→「域和路由」→「添加」→「自定义域」。
-3. 填一个子域名，例如 `ctx.example.com`，保存。DNS 记录和证书会自动生成，通常几分钟内生效。
+2. Cloudflare 后台 →「Workers 和 Pages」→ 点开 `contextcards` → 顶部的「域」→「添加域名」。
+3. 选择你的域名，填一个子域名，例如 `ctx.example.com`，保存。DNS 记录和证书会自动生成，通常几分钟内生效。
 4. 用新地址打开面板。原来的 workers.dev 地址仍然可用。
 5. 已连接的电脑运行一次：
 
