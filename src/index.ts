@@ -43,6 +43,14 @@ function identity(props: any): McpIdentity {
 
 const providers = new Map<string, OAuthProvider<Env>>();
 
+// Remember that a phone / web connector has used MCP once (onboarding checklist). One write per isolate at most.
+let oauthSeen = false;
+function markOauthSeen(env: Env, ctx: ExecutionContext, props: any): void {
+  if (oauthSeen || props?.via === "device") return;
+  oauthSeen = true;
+  ctx.waitUntil(env.DB.prepare("INSERT OR IGNORE INTO settings (key, value) VALUES ('oauth_seen_at', ?)").bind(new Date().toISOString()).run().then(() => undefined, () => (oauthSeen = false)));
+}
+
 function providerFor(origin: string): OAuthProvider<Env> {
   let p = providers.get(origin);
   if (p) return p;
@@ -50,7 +58,10 @@ function providerFor(origin: string): OAuthProvider<Env> {
   p = new OAuthProvider<Env>({
     apiRoute: "/mcp",
     apiHandler: {
-      fetch: (req: Request, env: Env, ctx: ExecutionContext) => handleMcp(req, env, ctx, identity((ctx as any).props)),
+      fetch: (req: Request, env: Env, ctx: ExecutionContext) => {
+        markOauthSeen(env, ctx, (ctx as any).props);
+        return handleMcp(req, env, ctx, identity((ctx as any).props));
+      },
     } as any,
     defaultHandler: { fetch: app } as any,
     authorizeEndpoint: "/authorize",

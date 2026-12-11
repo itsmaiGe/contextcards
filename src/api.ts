@@ -26,10 +26,10 @@ import {
 } from "./db.ts";
 import { chatJson } from "./llm.ts";
 import { enqueue, processInbox, retryFailed } from "./processor.ts";
-import { loadSettings, publicSettings, saveSettings } from "./settings.ts";
+import { loadSettings, publicSettings, putFlags, saveSettings, setupState } from "./settings.ts";
 import { errorJson, json, nowIso, parseTags } from "./util.ts";
 
-export const VERSION = "0.4.1";
+export const VERSION = "0.5.0";
 const MAX_BODY = 1_000_000;
 
 async function readJson(req: Request): Promise<any> {
@@ -164,7 +164,17 @@ async function route(req: Request, env: Env, ctx: ExecutionContext): Promise<Res
       q("SELECT COUNT(*) AS n FROM inbox WHERE status='failed'"),
     ]);
     const s = await loadSettings(env);
-    return json({ cards, proposals, pending, failed, llm_ready: !!s.llm_api_key, llm_broken: s.llm_api_key_broken, recent: await recentRevisions(env.DB, 30) });
+    return json({ cards, proposals, pending, failed, llm_ready: !!s.llm_api_key, llm_broken: s.llm_api_key_broken, recent: await recentRevisions(env.DB, 30), setup: await setupState(env, s) });
+  }
+
+  if (path === "setup" && m === "GET") return json(await setupState(env, await loadSettings(env)));
+  if (path === "setup" && m === "POST") {
+    const body = await readJson(req);
+    const flags: Record<string, string> = {};
+    if (typeof body.phone_skipped === "boolean") flags.setup_phone_skipped = String(body.phone_skipped);
+    if (typeof body.dismissed === "boolean") flags.setup_dismissed = String(body.dismissed);
+    await putFlags(env, flags);
+    return json(await setupState(env, await loadSettings(env)));
   }
 
   if (seg[0] === "cards" && seg.length === 3 && m === "PUT") {
@@ -288,20 +298,28 @@ async function route(req: Request, env: Env, ctx: ExecutionContext): Promise<Res
   if (path === "settings" && m === "GET") return json({ settings: publicSettings(await loadSettings(env)) });
   if (path === "settings" && m === "PUT") {
     const body = await readJson(req);
+    const before = await loadSettings(env);
     try {
       await saveSettings(env, body);
     } catch (e) {
       return errorJson(String((e as Error).message));
     }
-    return json({ settings: publicSettings(await loadSettings(env)) });
+    const after = await loadSettings(env);
+    // Model settings changed: the checklist asks for a fresh connection test.
+    const keyChanged = typeof body.llm_api_key === "string" && body.llm_api_key.trim() !== "";
+    if (keyChanged || after.llm_base_url !== before.llm_base_url || after.llm_model !== before.llm_model) await putFlags(env, { llm_ok_at: "" });
+    return json({ settings: publicSettings(after) });
   }
   if (path === "settings/test" && m === "POST") {
     const s = await loadSettings(env);
     try {
       const started = Date.now();
       const r = await chatJson(s, 'Reply with JSON only: {"ok": true}', "ping", { maxTokens: 2000, timeoutMs: 60_000 });
-      return json({ ok: r?.ok === true, ms: Date.now() - started });
+      const ok = r?.ok === true;
+      await putFlags(env, { llm_ok_at: ok ? nowIso() : "" });
+      return json({ ok, ms: Date.now() - started });
     } catch (e) {
+      await putFlags(env, { llm_ok_at: "" });
       return json({ ok: false, error: String((e as Error).message) });
     }
   }

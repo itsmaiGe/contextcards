@@ -85,3 +85,33 @@ export async function saveSettings(env: Env, patch: Record<string, unknown>): Pr
   if (typeof patch.card_language === "string" && patch.card_language.trim()) put("card_language", patch.card_language.trim().slice(0, 40));
   if (stmts.length) await env.DB.batch(stmts);
 }
+
+/** Write raw settings rows (internal flags such as setup progress). */
+export async function putFlags(env: Env, flags: Record<string, string>): Promise<void> {
+  const stmts = Object.entries(flags).map(([k, v]) =>
+    env.DB.prepare("INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").bind(k, v),
+  );
+  if (stmts.length) await env.DB.batch(stmts);
+}
+
+/**
+ * Onboarding checklist state, derived from real activity:
+ * model = a model test (or an inbox item) succeeded with the current settings;
+ * computer = a device token has been used at least once; phone = an OAuth client has called /mcp.
+ */
+export async function setupState(env: Env, s: Settings) {
+  const { results } = await env.DB.prepare(
+    "SELECT key, value FROM settings WHERE key IN ('llm_ok_at','oauth_seen_at','setup_phone_skipped','setup_dismissed')",
+  ).all<{ key: string; value: string }>();
+  const m = new Map(results.map((r) => [r.key, r.value]));
+  let modelOk = !!m.get("llm_ok_at");
+  // Instances set up before this flag existed: a processed inbox item proves the model works.
+  if (!m.has("llm_ok_at") && s.llm_api_key_set) modelOk = !!(await env.DB.prepare("SELECT 1 AS x FROM inbox WHERE status='done' LIMIT 1").first());
+  const dev = await env.DB.prepare(
+    "SELECT name FROM devices WHERE revoked_at IS NULL AND last_seen_at IS NOT NULL ORDER BY last_seen_at DESC LIMIT 1",
+  ).first<{ name: string }>();
+  const model = { done: s.llm_api_key_set && modelOk, key_set: s.llm_api_key_set, model: s.llm_model };
+  const computer = { done: !!dev, name: dev?.name || "" };
+  const phone = { done: !!m.get("oauth_seen_at"), skipped: m.get("setup_phone_skipped") === "true" };
+  return { model, computer, phone, complete: model.done && computer.done && (phone.done || phone.skipped), dismissed: m.get("setup_dismissed") === "true" };
+}

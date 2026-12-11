@@ -204,6 +204,56 @@ ${glass(".panel")}
 .md tr:last-child td{border-bottom:0}
 .md a{color:var(--accent)}
 
+/* onboarding checklist */
+${glass(".setup")}
+.setup{border-radius:var(--r-xl);margin-bottom:22px}
+.setup-h{display:flex;align-items:center;gap:16px;padding:20px 22px 20px 24px;cursor:pointer;user-select:none}
+.setup-h h2{margin:0;font-size:19px;font-weight:700;letter-spacing:-.01em;display:flex;align-items:center;gap:8px}
+.setup-h h2 .i{width:20px;height:20px;color:var(--green)}
+.setup-h p{margin:3px 0 0;font-size:13px;color:var(--fg-2)}
+.setup-h .grow{flex:1;min-width:0}
+.setup-prog{display:flex;align-items:center;gap:12px;flex-shrink:0}
+.setup-prog b{font-size:13px;font-weight:700;color:var(--fg-2);font-variant-numeric:tabular-nums}
+.pbar{width:150px;height:6px;border-radius:999px;background:var(--fill);overflow:hidden}
+.pbar i{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,#34c759,#30d158);transition:width .7s var(--ease)}
+.setup-h .icon-btn{width:34px;height:34px;flex-shrink:0;transition:transform .3s var(--ease)}
+.setup.closed .setup-h .icon-btn{transform:rotate(-90deg)}
+.setup.closed .stl{display:none}
+.stl{padding:0 24px 22px}
+.st{position:relative;display:flex;gap:14px;padding:9px 0}
+.st::before{content:"";position:absolute;left:13px;top:41px;bottom:-9px;width:2px;border-radius:2px;background:var(--line-2);opacity:.7}
+.st:last-child::before{display:none}
+.st.done::before{background:var(--green);opacity:.45}
+.st-n{width:28px;height:28px;border-radius:50%;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;background:var(--fill);color:var(--fg-3);transition:all .3s var(--ease)}
+.st-n .i{width:15px;height:15px;stroke-width:2.6}
+.st.done .st-n{background:var(--green);color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 4px 10px -3px rgba(52,199,89,.6)}
+.st.done.skip .st-n{background:var(--fill);color:var(--fg-3);box-shadow:none}
+.st.done.skip .st-d{color:var(--fg-3)}
+.st.cur .st-n{background:var(--accent);color:#fff;box-shadow:0 0 0 5px color-mix(in srgb,var(--accent) 18%,transparent)}
+.st-b{flex:1;min-width:0;padding-top:3px}
+.st-t{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.st-t b{font-size:14.5px;font-weight:650}
+.st.todo .st-t b{color:var(--fg-2);font-weight:600}
+.st-d{font-size:12.5px;color:var(--fg-3)}
+.st.done .st-d{color:color-mix(in srgb,var(--green) 65%,var(--fg))}
+.st-d a{color:var(--accent);cursor:pointer;text-decoration:none;margin-left:6px}
+.st-x{margin-top:12px;padding:16px 18px;border-radius:var(--r-lg);background:var(--card);border:1px solid var(--card-edge);box-shadow:var(--glass-in);font-size:13.5px;animation:rise .4s var(--ease)}
+.st-x>p{margin:0 0 12px;color:var(--fg)}
+.st-x .acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.st-x .urlbox{margin:4px 0 12px}
+.st-x .term{margin-top:14px}
+.tips{list-style:none;margin:14px 0 0;padding:0;display:flex;flex-direction:column;gap:8px}
+.tips li{display:flex;gap:9px;font-size:12.5px;color:var(--fg-2);line-height:1.6}
+.tips li .i{width:15px;height:15px;margin-top:3px;color:var(--fg-3)}
+.tips code{font-size:12px;background:var(--fill);padding:1px 5px;border-radius:5px}
+.wait{display:flex;align-items:center;gap:10px;margin-top:14px;font-size:13px;color:var(--fg-2)}
+.spin{width:16px;height:16px;border-radius:50%;border:2px solid color-mix(in srgb,var(--accent) 22%,transparent);border-top-color:var(--accent);animation:spin .8s linear infinite;flex-shrink:0}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+.panel.flash{animation:flash 1.8s var(--ease)}
+@keyframes flash{0%,60%{box-shadow:var(--glass-in),0 0 0 3px color-mix(in srgb,var(--accent) 45%,transparent),var(--shadow)}100%{box-shadow:var(--glass-in),var(--shadow)}}
+.panel{scroll-margin-top:84px}
+
 /* drawer & modal */
 .scrim{position:fixed;inset:0;background:var(--scrim);z-index:50;animation:fade .25s}
 @keyframes fade{from{opacity:0}}
@@ -338,6 +388,13 @@ ${glass(".login", true)}
   .savebar{bottom:100px}
   .prop-meta{margin-left:0;width:100%}
   .toast{bottom:104px}
+  .setup{border-radius:22px;margin-bottom:14px}
+  .setup-h{padding:16px 14px 16px 18px;gap:10px}
+  .setup-h h2{font-size:17px}
+  .setup-h p{font-size:12.5px}
+  .pbar{width:56px}
+  .stl{padding:0 14px 16px}
+  .st-x{padding:14px}
 }
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 @media (prefers-reduced-transparency:reduce){:root{--glass:var(--glass-2)}}
@@ -405,6 +462,9 @@ const P = {
   undo: '<path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-4"/>',
   key: '<circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6M15.5 7.5l3 3L22 7l-3-3"/>',
   arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>',
+  chev: '<path d="m6 9 6 6 6-6"/>',
+  minus: '<path d="M6 12h12"/>',
+  info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>',
   link: '<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>',
 };
 const ic = (n) => '<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + (P[n] || "") + "</svg>";
@@ -512,10 +572,76 @@ async function route() {
   closeLayer("drawer");
   await refreshOverview(); shell(); const main = $("#main");
   const ov = state.overview;
-  if (ov && !ov.llm_ready && state.tab !== "settings") main.innerHTML = '<div class="notice">' + ic("alert") + "<div>" + (ov.llm_broken ? "API Key 无法解密（管理口令可能改过），请到「设置」重新填写。" : "还没有配置模型。请先到「设置」填写模型接口和 API Key，否则提交的内容不会被整理。") + '</div><button data-go="settings">去设置</button></div>';
+  clearInterval(setupTimer);
+  if (ov && ov.llm_broken) main.innerHTML = '<div class="notice">' + ic("alert") + '<div>API Key 无法解密（管理口令可能改过），请到「设置」重新填写。</div><button data-go="settings">去设置</button></div>';
+  if (ov && ov.setup && !(ov.setup.complete && ov.setup.dismissed)) { const box = document.createElement("div"); main.appendChild(box); renderSetup(box, ov.setup); }
   $$("[data-go]", main).forEach(x => x.onclick = () => { location.hash = x.dataset.go; });
   const div = document.createElement("div"); div.className = "stagger"; main.appendChild(div);
   try { await ({ proposals: viewProposals, cards: viewCards, activity: viewActivity, devices: viewDevices, settings: viewSettings })[state.tab](div); } catch (e) { div.innerHTML = '<div class="notice">' + ic("alert") + "<div>" + esc(e.message) + "</div></div>"; }
+}
+
+/* ---------- onboarding checklist ---------- */
+const STEPS = [["deploy", "部署到 Cloudflare"], ["login", "登录面板"], ["model", "填写整理档案用的模型"], ["computer", "连接第一台电脑"], ["phone", "连接手机上的 AI（可选）"]];
+let setupTimer = null;
+const isPhone = () => matchMedia("(max-width:720px)").matches;
+function setupOpen() { const v = sessionStorage.getItem("cc-setup-open"); return v ? v === "1" : !isPhone(); }
+const stepDone = (su) => ({ deploy: true, login: true, model: su.model.done, computer: su.computer.done, phone: su.phone.done || su.phone.skipped });
+const onWorkersDev = () => location.hostname.endsWith(".workers.dev");
+async function newDeviceCommand(name) { const r = await api("devices", { method: "POST", body: { name } }); return "curl -fsSL " + location.origin + "/install | sh -s -- --token " + r.token; }
+function termHtml(cmd, btnId) { return '<div class="term"><div class="term-h"><i style="background:#ff5f57"></i><i style="background:#febc2e"></i><i style="background:#28c840"></i><span>令牌只显示这一次</span><button id="' + btnId + '">' + ic("copy") + '复制命令</button></div><pre><span class="p">$ </span>' + esc(cmd) + "</pre></div>"; }
+
+function renderSetup(box, su) {
+  const done = stepDone(su); const n = STEPS.filter(s => done[s[0]]).length; const cur = (STEPS.find(s => !done[s[0]]) || [null])[0];
+  const open = setupOpen();
+  const detail = (k) => k === "deploy" ? esc(location.host) : k === "login" ? "已完成" : k === "model" ? esc(su.model.model) + " · 测试通过" : k === "computer" ? esc(su.computer.name) + " · 已连上" : su.phone.done ? "已授权" : '已跳过<a id="su-unskip">现在连接</a>';
+  const next = cur ? "下一步：" + STEPS.find(s => s[0] === cur)[1] : "";
+  const title = su.complete ? ic("check") + "全部设置好了" : "开始使用";
+  const sub = su.complete ? "以后 AI 会自己查阅和提交档案，你偶尔来「待确认」看看就行。" : open ? "跟着做完这几步就能用了，完成的步骤会自动打勾。" : next;
+  box.innerHTML = '<section class="setup' + (open ? "" : " closed") + '"><div class="setup-h"><div class="grow"><h2>' + title + "</h2><p>" + sub + '</p></div><div class="setup-prog"><div class="pbar"><i style="width:' + (n * 100 / STEPS.length) + '%"></i></div><b>' + n + " / " + STEPS.length + "</b></div>" + (su.complete ? '<button id="su-hide">知道了，收起</button>' : "") + '<button class="icon-btn" title="展开或收起">' + ic("chev") + '</button></div><div class="stl">' +
+    STEPS.map(([k, name], i) => { const skip = k === "phone" && su.phone.skipped && !su.phone.done; const cls = skip ? "done skip" : done[k] ? "done" : k === cur ? "cur" : "todo";
+      return '<div class="st ' + cls + '"><span class="st-n">' + (skip ? ic("minus") : done[k] ? ic("check") : i + 1) + '</span><div class="st-b"><div class="st-t"><b>' + name + "</b>" + (done[k] ? '<span class="st-d">' + detail(k) + "</span>" : "") + "</div>" + (k === cur ? '<div class="st-x" id="su-x"></div>' : "") + "</div></div>"; }).join("") + "</div></section>";
+  $(".setup-h", box).onclick = (e) => { if (e.target.closest("#su-hide")) return; const o = !$(".setup", box).classList.toggle("closed"); sessionStorage.setItem("cc-setup-open", o ? "1" : "0"); $(".setup-h p", box).textContent = su.complete ? "以后 AI 会自己查阅和提交档案，你偶尔来「待确认」看看就行。" : o ? "跟着做完这几步就能用了，完成的步骤会自动打勾。" : next; };
+  const hide = $("#su-hide", box); if (hide) hide.onclick = async () => { await api("setup", { method: "POST", body: { dismissed: true } }); box.remove(); toast("已收起，可以在「设置」里重新打开"); };
+  const un = $("#su-unskip", box); if (un) un.onclick = async (e) => { e.stopPropagation(); await api("setup", { method: "POST", body: { phone_skipped: false, dismissed: false } }); sessionStorage.setItem("cc-setup-open", "1"); route(); };
+  const x = $("#su-x", box); if (!x) return;
+  const tip = (t) => "<li>" + ic("info") + "<span>" + t + "</span></li>";
+  if (cur === "model") {
+    x.innerHTML = state.tab === "settings"
+      ? "<p>在下方「整理档案用的模型」里填好接口地址、模型名称和 API Key，然后点底部的「测试模型连接」。测试通过后，这一步会自动打勾。</p>" + '<div class="acts"><button id="su-jump">' + ic("chev") + "跳到填写位置</button></div>"
+      : "<p>AI 交上来的内容、电脑上采集的对话，都由这个模型在云端整理成档案。DeepSeek、Gemini 这类便宜的模型就够用，API Key 只需要在这里填一次，换电脑也不用重填。</p>" + (su.model.key_set ? '<ul class="tips">' + tip("已经填过 Key，还差在「设置」里点一下「测试模型连接」。") + "</ul>" : "") + '<div class="acts"><button class="primary" data-go="settings">' + ic("sliders") + "去填写模型</button></div>";
+    $$("[data-go]", x).forEach(b => b.onclick = () => { state.focusModel = true; location.hash = b.dataset.go; });
+    const j = $("#su-jump", x); if (j) j.onclick = (e) => { e.stopPropagation(); focusModelPanel(); };
+  } else if (cur === "computer") {
+    x.innerHTML = "<p>在你要用 AI 的电脑上运行一行命令，它会把这台电脑上的 Codex、Claude Code 等工具接到你的档案柜。</p>" +
+      '<div class="addrow"><input type="text" id="su-name" placeholder="给这台电脑起个名字，例如 家里 Mac"><button class="primary" id="su-gen">' + ic("terminal") + '生成连接命令</button></div><div id="su-out"></div><ul class="tips">' +
+      tip("电脑上需要先装 Node.js 22.13 或更新版本（nodejs.org）。支持 macOS、Linux，Windows 请在 WSL 里运行。") +
+      tip("安装时会问要不要采集会话记录。选「是」会在后台常驻一个小程序：每分钟看一次有没有新对话，去掉密码等内容后上传，用来补上 AI 忘记汇报的修改。选「否」也能正常使用档案。") +
+      tip("装完后重启已经打开的 AI 工具。") + (onWorkersDev() ? tip("在中国大陆，电脑连 workers.dev 地址通常要开代理（TUN 或全局模式）。") : "") + "</ul>";
+    $("#su-gen", x).onclick = async () => { const name = $("#su-name", x).value.trim(); if (!name) { $("#su-name", x).focus(); return toast("先给电脑起个名字", "alert"); }
+      try { const cmd = await newDeviceCommand(name); $(".addrow", x).remove();
+        $("#su-out", x).innerHTML = termHtml(cmd, "su-copy") + '<div class="wait"><span class="spin"></span>到那台电脑的终端里粘贴运行。连上后，这里会自动打勾。</div>';
+        $("#su-copy", x).onclick = () => copy(cmd, "已复制命令"); pollSetup("computer"); } catch (e) { toast(e.message, "alert"); } };
+  } else if (cur === "phone") {
+    x.innerHTML = "<p>手机或网页上的 ChatGPT、Claude 也能查档案。在它们的「连接器 / Connectors」里添加自定义连接器，地址填：</p>" +
+      '<div class="urlbox"><code>' + esc(location.origin) + '/mcp</code><button id="su-url">' + ic("copy") + '复制</button></div><p class="muted" style="margin:0">跳到授权页后输入管理口令，点「允许」。授权成功后这里会自动打勾。</p>' +
+      '<div class="wait"><span class="spin"></span>等待授权…</div><div class="acts"><button class="ghost" id="su-skip">暂时不用，跳过</button></div>';
+    $("#su-url", x).onclick = () => copy(location.origin + "/mcp");
+    $("#su-skip", x).onclick = async () => { await api("setup", { method: "POST", body: { phone_skipped: true } }); route(); };
+    pollSetup("phone");
+  }
+}
+function focusModelPanel() {
+  const p = $("#s-url") && $("#s-url").closest(".panel"); if (!p) return;
+  p.scrollIntoView({ behavior: "smooth", block: "start" });
+  p.classList.remove("flash"); void p.offsetWidth; p.classList.add("flash");
+  const f = [$("#s-url"), $("#s-model"), $("#s-key")].find(i => !i.value) || $("#s-key"); setTimeout(() => f.focus({ preventScroll: true }), 500);
+}
+function pollSetup(step) {
+  clearInterval(setupTimer);
+  setupTimer = setInterval(async () => {
+    if (document.hidden) return;
+    try { const su = await api("setup"); if (stepDone(su)[step] && !(step === "phone" && !su.phone.done)) { clearInterval(setupTimer); toast(step === "computer" ? "电脑已连上：" + su.computer.name : "手机已授权"); route(); } } catch (e) {}
+  }, 4000);
 }
 
 /* ---------- proposals ---------- */
@@ -624,8 +750,8 @@ async function viewDevices(el) {
   const refreshList = async () => { const r = await api("devices"); $("#devlist", el).innerHTML = panel("已连接的设备", "每台设备一个令牌，丢了可以单独作废", listHtml(r.devices), { count: r.devices.filter(d => !d.revoked_at).length }); bindList(); };
   $("#u-copy", el).onclick = () => copy(origin + "/mcp");
   $("#d-add", el).onclick = async () => { const name = $("#d-name", el).value.trim(); if (!name) { $("#d-name", el).focus(); return toast("先填设备名称", "alert"); }
-    const r = await api("devices", { method: "POST", body: { name } }); const cmd = "curl -fsSL " + origin + "/install | sh -s -- --token " + r.token;
-    $("#d-out", el).innerHTML = '<div class="term"><div class="term-h"><i style="background:#ff5f57"></i><i style="background:#febc2e"></i><i style="background:#28c840"></i><span>令牌只显示这一次</span><button id="d-copy">' + ic("copy") + '复制命令</button></div><pre><span class="p">$ </span>' + esc(cmd) + '</pre></div><p class="hint" style="margin-top:12px">需要先安装 Node.js 22.13 或更新版本（nodejs.org）。命令会把 ctx 装到 ~/.contextcards，配置这台电脑上的 AI 工具，并安装后台采集。' + (onDev ? "<br>在中国大陆连接 workers.dev 地址需要开代理的 TUN / 全局模式；或用 <code>curl -x http://127.0.0.1:端口</code> 下载，并在命令末尾加 <code>--proxy http://127.0.0.1:端口</code>。" : "") + "<br>只想手动配置 MCP：地址 " + esc(origin) + "/mcp，请求头 Authorization: Bearer &lt;令牌&gt;。</p>";
+    const cmd = await newDeviceCommand(name);
+    $("#d-out", el).innerHTML = termHtml(cmd, "d-copy") + '<p class="hint" style="margin-top:12px">需要先安装 Node.js 22.13 或更新版本（nodejs.org）。命令会把 ctx 装到 ~/.contextcards，配置这台电脑上的 AI 工具；选择采集会话记录时，还会装一个开机自启的后台小程序（选否则不装）。' + (onDev ? "<br>在中国大陆连接 workers.dev 地址需要开代理的 TUN / 全局模式；或用 <code>curl -x http://127.0.0.1:端口</code> 下载，并在命令末尾加 <code>--proxy http://127.0.0.1:端口</code>。" : "") + "<br>只想手动配置 MCP：地址 " + esc(origin) + "/mcp，请求头 Authorization: Bearer &lt;令牌&gt;。</p>";
     $("#d-copy", el).onclick = () => copy(cmd, "已复制命令");
     $("#d-name", el).value = ""; refreshList();
   };
@@ -645,12 +771,15 @@ async function viewSettings(el) {
       '<label class="switch-row"><div><b>AI 主动提交的变更直接生效</b><span>关闭后先进「待确认」</span></div><input type="checkbox" class="switch" id="s-notes"' + (s.auto_apply_notes ? " checked" : "") + '></label>' +
       '<label class="switch-row"><div><b>会话记录中发现的变更直接生效</b><span>不建议开启，模型可能误读聊天内容</span></div><input type="checkbox" class="switch" id="s-sessions"' + (s.auto_apply_sessions ? " checked" : "") + "></label>" +
       '<div class="fgrid" style="margin-top:18px"><div class="field"><label>单份档案字数上限</label><input type="number" id="s-max" min="500" max="20000" value="' + s.card_max_chars + '"></div><div class="field"><label>档案语言</label><input type="text" id="s-lang" value="' + esc(s.card_language) + '"></div></div>') + "</div>" +
+    (state.overview?.setup?.dismissed ? panel("使用引导", "部署后的设置步骤清单，已经收起", '<button id="s-guide">' + ic("refresh") + "重新显示使用引导</button>") : "") +
     '<div class="savebar"><span class="msg" id="s-msg">修改后记得保存</span><button id="s-test">' + ic("zap") + '测试模型连接</button><button class="primary" id="s-save">' + ic("check") + "保存</button></div>";
+  if (state.focusModel) { state.focusModel = false; setTimeout(focusModelPanel, 80); }
+  const g = $("#s-guide", el); if (g) g.onclick = async () => { await api("setup", { method: "POST", body: { dismissed: false } }); sessionStorage.setItem("cc-setup-open", "1"); route(); window.scrollTo({ top: 0, behavior: "smooth" }); };
   $$("button[data-p]", el).forEach(b => b.onclick = () => { const p = presets[b.dataset.p]; $("#s-url", el).value = p[1]; if (p[2]) $("#s-model", el).value = p[2]; $$("button[data-p]", el).forEach(x => x.classList.toggle("on", x === b)); });
   const save = () => api("settings", { method: "PUT", body: { llm_base_url: $("#s-url", el).value, llm_model: $("#s-model", el).value, llm_api_key: $("#s-key", el).value, auto_apply_notes: $("#s-notes", el).checked, auto_apply_sessions: $("#s-sessions", el).checked, card_max_chars: Number($("#s-max", el).value), card_language: $("#s-lang", el).value } });
   $("#s-save", el).onclick = async () => { try { await save(); toast("已保存"); route(); } catch (e) { toast(e.message, "alert"); } };
   $("#s-test", el).onclick = async () => { const msg = $("#s-msg", el); msg.textContent = "测试中…"; msg.className = "msg";
-    try { await save(); const r = await api("settings/test", { method: "POST" }); msg.textContent = r.ok ? "连接正常（" + r.ms + " 毫秒）" : "失败：" + (r.error || "返回内容不对"); msg.className = "msg " + (r.ok ? "" : "err"); if (r.ok) toast("模型连接正常"); } catch (e) { msg.textContent = e.message; msg.className = "msg err"; } };
+    try { await save(); const r = await api("settings/test", { method: "POST" }); msg.textContent = r.ok ? "连接正常（" + r.ms + " 毫秒）" : "失败：" + (r.error || "返回内容不对"); msg.className = "msg " + (r.ok ? "" : "err"); if (r.ok) { toast("模型连接正常"); const su = state.overview && state.overview.setup; if (su && !su.model.done && !(su.complete && su.dismissed)) setTimeout(route, 900); } } catch (e) { msg.textContent = e.message; msg.className = "msg err"; } };
 }
 
 async function start() { try { const w = await api("whoami"); state.version = w.version; } catch (e) { return; } route(); }

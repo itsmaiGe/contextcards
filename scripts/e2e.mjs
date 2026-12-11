@@ -70,18 +70,33 @@ try {
   const html = await fetch(`${BASE}/`).then((x) => x.text());
   check(html.includes("ContextCards") && html.includes("nonce-") === false && html.includes('<script nonce="'), "面板页面可打开");
 
+  let su = await panel("setup");
+  check(su.status === 200 && !su.data.model.done && !su.data.computer.done && !su.data.phone.done && !su.data.complete, "使用引导：初始状态全部未完成");
+
   console.log("模型设置");
   let s = await panel("settings", { method: "PUT", body: JSON.stringify({ llm_base_url: "http://127.0.0.1:8799/v1", llm_model: "mock", llm_api_key: "test-key" }) });
   check(s.data.settings?.llm_api_key_set === true && !JSON.stringify(s.data).includes("test-key"), "API Key 已加密保存且不回显");
   s = await panel("settings/test", { method: "POST" });
   check(s.data.ok === true, "测试模型连接成功");
+  check((await panel("setup")).data.model.done === true, "使用引导：模型测试通过后打勾");
+  await panel("settings", { method: "PUT", body: JSON.stringify({ llm_base_url: "http://127.0.0.1:8799/v1", llm_model: "mock-2" }) });
+  check((await panel("setup")).data.model.done === false, "使用引导：换了模型需要重新测试");
+  await panel("settings", { method: "PUT", body: JSON.stringify({ llm_model: "mock" }) });
+  await panel("settings/test", { method: "POST" });
 
   console.log("设备令牌");
   const dev1 = await panel("devices", { method: "POST", body: JSON.stringify({ name: "测试 Mac" }) });
   const token = dev1.data.token;
   check(/^cc_/.test(token), "生成设备令牌");
+  check((await panel("setup")).data.computer.done === false, "使用引导：只生成命令不算连上");
   const who = await fetch(`${BASE}/api/whoami`, { headers: { authorization: `Bearer ${token}` } }).then((x) => x.json());
   check(who.device?.name === "测试 Mac", "令牌可识别设备");
+  su = await panel("setup");
+  check(su.data.computer.done === true && su.data.computer.name === "测试 Mac" && !su.data.complete, "使用引导：电脑第一次连上后打勾");
+  su = await panel("setup", { method: "POST", body: JSON.stringify({ phone_skipped: true }) });
+  check(su.data.complete === true && su.data.phone.skipped === true, "使用引导：手机这步可以跳过");
+  su = await panel("setup", { method: "POST", body: JSON.stringify({ phone_skipped: false }) });
+  check(su.data.complete === false, "使用引导：可以撤销跳过");
   check((await fetch(`${BASE}/api/settings`, { headers: { authorization: `Bearer ${token}` } })).status === 403, "设备令牌不能改设置");
 
   console.log("MCP（设备令牌，2025 协议）");
@@ -182,6 +197,11 @@ try {
   const c3 = await mk(null, { authorization: `Bearer ${tok.access_token}` });
   const r3 = await c3.callTool({ name: "list_cards", arguments: {} });
   check(r3.content[0].text.includes("infra/home-router"), "OAuth 令牌可调用 MCP");
+  await new Promise((r) => setTimeout(r, 300));
+  su = await panel("setup");
+  check(su.data.phone.done === true && su.data.complete === true, "使用引导：手机授权后打勾，全部完成");
+  su = await panel("setup", { method: "POST", body: JSON.stringify({ dismissed: true }) });
+  check(su.data.dismissed === true && (await panel("overview")).data.setup?.dismissed === true, "使用引导：可以收起");
   await c3.close();
 
   console.log("命令行工具（临时 HOME）");

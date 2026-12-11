@@ -14,7 +14,7 @@ import { fetchBundle, writeBundle, launcherLinks } from "./update.mjs";
 import { home } from "./paths.mjs";
 import { checkServer, envProxy, reexecWithProxy } from "./net.mjs";
 
-const VERSION = "0.4.1";
+const VERSION = "0.5.0";
 
 const HELP = `ContextCards ${VERSION}
 
@@ -110,7 +110,11 @@ async function cmdConnect(args) {
     }
     cfg.connected = [...new Set([...(prev.connected || []).filter((id) => !found.some((f) => f.id === id)), ...connected])];
 
-    const wantCollect = args.collect !== false && (await ask(rl, "自动采集这台电脑上的 AI 会话记录（本地脱敏后上传，用于查漏补缺）？"));
+    if (args.collect !== false && rl) {
+      console.log("\n会话采集：在后台常驻一个小程序（开机自启），每分钟检查一次新的 AI 对话，去掉密码等内容后上传，");
+      console.log("用来补上 AI 忘记汇报的修改。选 n 也能正常读写档案；以后想开启，在面板重新生成一次连接命令运行即可。");
+    }
+    const wantCollect = args.collect !== false && (await ask(rl, "开启会话采集？"));
     cfg.collect.enabled = wantCollect;
     saveConfig(cfg);
     if (wantCollect) {

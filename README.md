@@ -12,12 +12,12 @@
 <p align="center">
   <img alt="Cloudflare" src="https://img.shields.io/badge/Cloudflare-免费版就够-F38020?style=flat-square">
   <img alt="MCP" src="https://img.shields.io/badge/MCP-Codex%20%7C%20Claude%20%7C%20Gemini%20%7C%20ChatGPT-5B6F9A?style=flat-square">
-  <img alt="Version" src="https://img.shields.io/badge/version-0.4.1-8A7F72?style=flat-square">
+  <img alt="Version" src="https://img.shields.io/badge/version-0.5.0-8A7F72?style=flat-square">
   <img alt="License" src="https://img.shields.io/badge/license-MIT-5B6F9A?style=flat-square">
 </p>
 
 <p align="center">
-  <a href="#部署">部署</a> · <a href="#连接">连接</a> · <a href="#使用">使用</a> · <a href="#卸载">卸载</a> · <a href="#english">English</a>
+  <a href="#快速开始">快速开始</a> · <a href="#部署">部署</a> · <a href="#连接">连接</a> · <a href="#使用">使用</a> · <a href="#卸载">卸载</a> · <a href="#english">English</a>
 </p>
 
 <p align="center">
@@ -38,6 +38,22 @@ ContextCards 把你的设备、服务器、项目和使用习惯整理成一张�
 | API Key | 每台电脑分别配置 | 只在云端填写一次 |
 | 数据位置 | 第三方服务器 | 你自己的 Cloudflare |
 
+## 快速开始
+
+一共 5 步，大约 10 分钟。第 1 步在 Cloudflare 完成；登录面板后，顶部会显示「开始使用」清单，带你做完剩下几步，每完成一步自动打勾。
+
+| 步骤 | 在哪里 | 做什么 |
+| --- | --- | --- |
+| ① 部署 | Cloudflare | 点[「部署」](#部署)一节的按钮，设一个管理口令，得到一个网址，这就是你的档案库 |
+| ② 登录面板 | 浏览器 | 打开这个网址，输入管理口令 |
+| ③ 填写模型 | 面板「设置」 | 填写接口地址和 API Key，点「测试模型连接」 |
+| ④ 连接电脑 | 面板 + 终端 | 在面板生成一行命令，到电脑终端里运行，然后重启 AI 工具 |
+| ⑤ 连接手机（可选） | ChatGPT / Claude App | 添加自定义连接器，地址填 `你的网址/mcp` |
+
+做完之后不需要再手动操作：AI 会自行查阅和提交，你偶尔到面板确认整理出的修改即可。
+
+<p align="center"><img src="docs/setup.png" alt="开始使用清单" width="88%"><br><sub>面板里的「开始使用」清单：当前步骤展开，完成后自动打勾</sub></p>
+
 ## 功能
 
 - **多个工具共用**：Codex、Claude Code、Gemini CLI、Antigravity、OpenCode、Cursor，加上手机和网页上的 ChatGPT、Claude
@@ -45,7 +61,7 @@ ContextCards 把你的设备、服务器、项目和使用习惯整理成一张�
 - **两种更新方式**：AI 完成修改后提交一段说明；后台同时从会话记录中查找遗漏的变更，放入「待确认」，确认后才生效
 - **云端整理**：使用你选择的模型（支持任意 OpenAI 兼容接口，低价模型即可），API Key 只需在网页面板中填写一次
 - **本地只做采集和脱敏**：电脑上的 `ctx` 不调用模型，上传前去除密码、Key 等内容，云端保存前再处理一次
-- **一行命令连接电脑**：在面板生成命令，复制到终端运行即可安装，之后自动更新
+- **一行命令连接电脑**：在面板生成命令，复制到终端运行即可安装
 - **网页面板**：浅色、深色两套主题；手机上使用底部标签栏
 - **不需要域名**：可以直接使用 Cloudflare 提供的 `workers.dev` 地址，也可以绑定自己的域名
 
@@ -84,7 +100,7 @@ ContextCards 把你的设备、服务器、项目和使用习惯整理成一张�
    - 数据库（DB）和授权存储（OAUTH_KV）保持「新建」
    - `ADMIN_PASSCODE` 填写**至少 12 位**的管理口令，并保存到密码管理器
 3. 点击「创建并部署」，一两分钟后会得到一个网址，例如`https://contextcards.你的名字.workers.dev`
-4. 打开网址，用管理口令登录，在「设置」中填写模型接口和 API Key，点击「测试模型连接」
+4. 打开网址，用管理口令登录。面板顶部的「开始使用」清单会带你完成后面的步骤：在「设置」中填写模型接口和 API Key，点击「测试模型连接」，然后连接电脑
 
 ### 方法二：命令行
 
@@ -141,6 +157,15 @@ npm run setup
 
 支持 macOS 和 Linux，Windows 请在 WSL 中运行。需要先安装 [Node.js](https://nodejs.org) 22.13 或更新版本。
 
+**会不会常驻后台？** 只有开启会话采集时才会。安装时会询问：
+
+| 选择 | 电脑上会有什么 |
+| --- | --- |
+| 开启采集 | 一个开机自启的后台程序：每分钟检查一次新的 AI 对话，去掉密码等内容后上传；每 6 小时检查一次 `ctx` 更新。它不调用模型，平时几乎不占资源 |
+| 不开启 | 没有常驻程序，只修改 AI 工具的配置。AI 照样能读写档案，需要更新时手动运行 `ctx update` |
+
+AI 工具读写档案是直接连云端的，不经过这个后台程序。用 `ctx status` 查看状态，`ctx disconnect` 全部移除。
+
 <details>
 <summary><b>这条命令做了什么</b></summary>
 
@@ -149,7 +174,7 @@ npm run setup
 - 从你自己的服务器下载 `ctx`，安装到 `~/.contextcards`
 - 为检测到的 AI 工具写入 MCP 配置，并在它们的全局说明文件（`AGENTS.md`、`CLAUDE.md`、`GEMINI.md` 等）末尾加一段说明，告诉 AI 何时查阅、何时提交。改动都包在标记内，`ctx disconnect` 可以原样移除
 - 开启会话采集后，只采集**此后**的新会话，已有会话不上传（需要补传最近几天的，加 `--backfill-days 7`）
-- 安装后台服务（macOS 用 launchd，Linux 用 systemd），并每 6 小时检查一次 `ctx` 新版本
+- 开启会话采集时，安装后台服务（macOS 用 launchd，Linux 用 systemd），并每 6 小时检查一次 `ctx` 新版本
 </details>
 
 <details>
@@ -289,9 +314,9 @@ npm run dev         # 本地运行 Worker，需要在 .dev.vars 中写 ADMIN_PAS
 - Merging is done in the cloud by any OpenAI-compatible model you choose. The API key is entered once in the dashboard
 - The local `ctx` tool only collects and redacts. It never calls a model
 
-**Deploy**: click the *Deploy to Cloudflare* button above, set `ADMIN_PASSCODE` (12+ characters), then open the dashboard and add your model under *Settings*. Or run `npm install && npm run setup`.
+**Deploy**: click the *Deploy to Cloudflare* button above, set `ADMIN_PASSCODE` (12+ characters), then open the dashboard. A *Getting started* checklist at the top walks you through the rest (model, first computer, phone) and ticks each step off once it actually works. Or run `npm install && npm run setup`.
 
-**Connect a computer** (macOS / Linux / WSL, Node.js 22.13+): in the dashboard, go to *Devices* and click *Generate command*, then run it:
+**Connect a computer** (macOS / Linux / WSL, Node.js 22.13+): in the dashboard, go to *Devices* and click *Generate command*, then run it. A background service is installed only if you enable session collection:
 
 ```sh
 curl -fsSL https://your-worker/install | sh -s -- --token cc_xxxxxxxx

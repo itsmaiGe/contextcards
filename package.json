@@ -1,6 +1,6 @@
 {
   "name": "contextcards-server",
-  "version": "0.4.1",
+  "version": "0.5.0",
   "private": true,
   "type": "module",
   "description": "ContextCards server: a personal context library for AI tools, running on Cloudflare Workers.",
