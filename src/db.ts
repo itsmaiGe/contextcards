@@ -218,7 +218,7 @@ export async function getRevision(db: D1Database, slug: string, version: number)
 export async function recentRevisions(db: D1Database, limit = 30): Promise<Revision[]> {
   const { results } = await db
     .prepare(
-      "SELECT id, slug, version, title, summary, '' AS body_md, change_note, source, created_at FROM card_revisions ORDER BY id DESC LIMIT ?",
+      "SELECT id, slug, version, title, summary, '' AS body_md, change_note, source, created_at FROM card_revisions ORDER BY created_at DESC, id DESC LIMIT ?",
     )
     .bind(limit)
     .all<Revision>();

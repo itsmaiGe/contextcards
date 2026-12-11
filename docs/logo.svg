@@ -1,8 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
-  <rect x="14" y="6" width="38" height="46" rx="7" fill="#1f5fbf" opacity=".28"/>
-  <rect x="9" y="11" width="38" height="46" rx="7" fill="#1f5fbf" opacity=".55"/>
-  <rect x="4" y="16" width="38" height="44" rx="7" fill="#1f5fbf"/>
-  <rect x="11" y="27" width="20" height="4" rx="2" fill="#fff"/>
-  <rect x="11" y="36" width="24" height="3" rx="1.5" fill="#fff" opacity=".8"/>
-  <rect x="11" y="43" width="16" height="3" rx="1.5" fill="#fff" opacity=".8"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 48 48"><defs>
+<linearGradient id="la" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fdba74"/><stop offset="1" stop-color="#f97316"/></linearGradient>
+<linearGradient id="lb" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#c4b5fd"/><stop offset="1" stop-color="#7c3aed"/></linearGradient>
+<linearGradient id="lc" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7dd3fc"/><stop offset="1" stop-color="#2563eb"/></linearGradient></defs>
+<rect x="19" y="5" width="21" height="27" rx="6" transform="rotate(16 29.5 18.5)" fill="url(#la)"/>
+<rect x="13.5" y="8.5" width="21" height="27" rx="6" transform="rotate(3 24 22)" fill="url(#lb)"/>
+<g transform="rotate(-11 18 27)"><rect x="7.5" y="13.5" width="21" height="27" rx="6" fill="url(#lc)"/>
+<rect x="12" y="21" width="10" height="3" rx="1.5" fill="#fff"/><rect x="12" y="27" width="13" height="2.4" rx="1.2" fill="#fff" fill-opacity=".75"/><rect x="12" y="32" width="8" height="2.4" rx="1.2" fill="#fff" fill-opacity=".75"/></g></svg>

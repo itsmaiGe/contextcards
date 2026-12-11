@@ -29,7 +29,7 @@ import { enqueue, processInbox, retryFailed } from "./processor.ts";
 import { loadSettings, publicSettings, saveSettings } from "./settings.ts";
 import { errorJson, json, nowIso, parseTags } from "./util.ts";
 
-export const VERSION = "0.3.0";
+export const VERSION = "0.4.0";
 const MAX_BODY = 1_000_000;
 
 async function readJson(req: Request): Promise<any> {
@@ -165,6 +165,29 @@ async function route(req: Request, env: Env, ctx: ExecutionContext): Promise<Res
     ]);
     const s = await loadSettings(env);
     return json({ cards, proposals, pending, failed, llm_ready: !!s.llm_api_key, llm_broken: s.llm_api_key_broken, recent: await recentRevisions(env.DB, 30) });
+  }
+
+  if (path === "stats") {
+    // Daily counts for the dashboard charts (last 210 days, UTC dates).
+    const since = new Date(Date.now() - 210 * 86400_000).toISOString().slice(0, 10);
+    const daily = async (table: "card_revisions" | "proposals" | "inbox") => {
+      const { results } = await env.DB.prepare(`SELECT substr(created_at, 1, 10) AS d, COUNT(*) AS n FROM ${table} WHERE created_at >= ? GROUP BY d`)
+        .bind(since)
+        .all<{ d: string; n: number }>();
+      return Object.fromEntries(results.map((r) => [r.d, r.n]));
+    };
+    const [revisions, proposals, inbox, cats, devices] = await Promise.all([
+      daily("card_revisions"),
+      daily("proposals"),
+      daily("inbox"),
+      env.DB.prepare("SELECT category, COUNT(*) AS n FROM cards GROUP BY category").all<{ category: string; n: number }>(),
+      listDevices(env),
+    ]);
+    return json({
+      daily: { revisions, proposals, inbox },
+      categories: Object.fromEntries(cats.results.map((r) => [r.category, r.n])),
+      devices: devices.map((d) => ({ name: d.name, last_seen_at: d.last_seen_at, revoked: !!d.revoked_at })),
+    });
   }
 
   if (seg[0] === "cards" && seg.length === 3 && m === "PUT") {

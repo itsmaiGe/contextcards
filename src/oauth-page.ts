@@ -2,17 +2,22 @@ import { AuthorizationError, type ConsentDescription } from "@cloudflare/workers
 import type { Env } from "./env.ts";
 import { checkPasscode } from "./auth.ts";
 import { escapeHtml } from "./util.ts";
-import { BASE_CSS } from "./ui.ts";
+import { BASE_CSS, FAVICON, logoSvg } from "./ui.ts";
 
 function page(title: string, inner: string): string {
   return `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>${escapeHtml(title)}</title><style>${BASE_CSS}
-main{max-width:420px;margin:12vh auto;padding:0 20px}
-.box{border:1px solid var(--line);border-radius:10px;padding:22px}
-h1{font-size:18px;margin:0 0 14px} p{color:var(--muted);font-size:14px;line-height:1.6}
-input[type=password]{width:100%;margin:6px 0 14px}
-.row{display:flex;gap:10px}
-</style></head><body><main><div class="box">${inner}</div></main></body></html>`;
+<title>${escapeHtml(title)}</title><link rel="icon" href="${FAVICON}"><style>${BASE_CSS}
+body{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;background:
+radial-gradient(600px 400px at 15% 10%,color-mix(in srgb,var(--blue) 14%,transparent),transparent 70%),
+radial-gradient(500px 380px at 88% 18%,color-mix(in srgb,var(--violet) 14%,transparent),transparent 70%),
+radial-gradient(600px 420px at 70% 100%,color-mix(in srgb,var(--orange) 12%,transparent),transparent 70%),var(--page)}
+main{width:100%;max-width:440px;background:var(--surface);border:1px solid var(--line);border-radius:28px;box-shadow:var(--shadow-lg);padding:32px 30px 28px}
+.logo{margin:0 0 18px}
+h1{font-size:19px;line-height:1.4;margin:0 0 12px} p{color:var(--fg-2);font-size:13.5px;line-height:1.7;margin:0 0 10px}
+form{margin-top:20px}
+input[type=password]{height:46px;border-radius:999px;padding:0 18px;margin:0 0 16px}
+.row{display:flex;gap:10px}.row button{flex:1;height:44px}
+</style></head><body><main>${logoSvg(48, "op")}${inner}</main></body></html>`;
 }
 
 function consentPage(d: ConsentDescription, handle: string, error = ""): string {
