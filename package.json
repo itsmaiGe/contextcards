@@ -1,0 +1,27 @@
+{
+  "name": "contextcards-monorepo",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "worker",
+    "cli"
+  ],
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc -p worker/tsconfig.json --noEmit",
+    "dev": "npm --workspace worker run dev",
+    "deploy": "npm --workspace worker run deploy",
+    "e2e": "node scripts/e2e.mjs",
+    "setup": "node scripts/setup-cloudflare.mjs",
+    "test:all": "vitest run && npm run typecheck && node scripts/e2e.mjs"
+  },
+  "devDependencies": {
+    "@modelcontextprotocol/client": "^2.5.0",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  },
+  "allowScripts": {
+    "esbuild@0.28.2": true,
+    "workerd@1.20261208.1": true
+  }
+}
