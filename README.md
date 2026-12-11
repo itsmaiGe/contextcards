@@ -57,7 +57,7 @@ ContextCards 就是给这些 AI 共用的一个小档案库：你的设备、服
   </tr>
   <tr>
     <td width="50%"><img src="docs/devices.png" alt="设备与连接"><p align="center"><sub>设备与连接</sub></p></td>
-    <td width="50%" align="center"><img src="docs/mobile.png" alt="手机" width="55%"><p align="center"><sub>手机</sub></p></td>
+    <td width="50%"><img src="docs/mobile.png" alt="手机"><p align="center"><sub>手机</sub></p></td>
   </tr>
 </table>
 
