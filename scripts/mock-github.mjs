@@ -45,6 +45,9 @@ export function createMockGitHub({ port = 8798, repo = "me/my-contextcards", fil
       if (p === "/login/device/code") return send(200, { device_code: "dev123", user_code: "ABCD-1234", verification_uri: "http://mock/login/device", interval: 0, expires_in: 60 });
       if (p === "/login/oauth/access_token") return send(200, state.deviceApproved ? { access_token: state.token, token_type: "bearer" } : { error: "authorization_pending" });
 
+      // public release lookup used by `ctx status` and `ctx update`
+      if (p === "/releases/latest") return send(200, { tag_name: "v9.9.9", assets: [{ name: "ctx.mjs", browser_download_url: "http://127.0.0.1:8798/missing", digest: "sha256:" + "0".repeat(64) }] });
+
       if (req.headers.authorization !== `Bearer ${state.token}`) return send(401, { message: "Bad credentials" });
       if (p === "/user") return send(200, { login: "me", id: 123 });
       if (p === "/user/installations") return send(200, { installations: [{ id: 1, app_slug: "contextcards" }] });

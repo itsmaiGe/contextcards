@@ -199,16 +199,24 @@ export async function dispatch(token, repo, task) {
   await gh(token, "POST", `/repos/${repo}/actions/workflows/${WORKFLOW_FILE}/dispatches`, { body: { ref: "main", inputs: { task } } });
 }
 
-/** Wait for the workflow_dispatch run started at or after `since`. Returns the finished run, or null on timeout. */
-export async function waitForRun(token, repo, since, { timeoutMs = 240_000, onTick = () => {} } = {}) {
+const dispatchRuns = (token, repo) => gh(token, "GET", `/repos/${repo}/actions/workflows/${WORKFLOW_FILE}/runs?event=workflow_dispatch&per_page=10`);
+
+/** IDs of recent manual runs, taken before dispatching so waitForRun can skip them. */
+export async function recentRunIds(token, repo) {
+  return new Set(((await dispatchRuns(token, repo))?.workflow_runs || []).map((r) => r.id));
+}
+
+/** Wait for a new workflow_dispatch run started at or after `since`. Returns the finished run, or null on timeout. */
+export async function waitForRun(token, repo, since, { timeoutMs = 240_000, onTick = () => {}, known = new Set() } = {}) {
   const deadline = Date.now() + timeoutMs;
   let run = null;
   while (Date.now() < deadline) {
     await new Promise((r) => setTimeout(r, 5000));
     onTick();
     if (!run) {
-      const list = await gh(token, "GET", `/repos/${repo}/actions/workflows/${WORKFLOW_FILE}/runs?event=workflow_dispatch&per_page=10`);
-      run = (list?.workflow_runs || []).find((r) => new Date(r.created_at).getTime() >= since - 15_000) || null;
+      const list = await dispatchRuns(token, repo);
+      // Oldest new run first: the one this dispatch started, not a later one.
+      run = (list?.workflow_runs || []).filter((r) => !known.has(r.id) && new Date(r.created_at).getTime() >= since - 15_000).pop() || null;
       if (!run) continue;
     }
     run = await gh(token, "GET", `/repos/${repo}/actions/runs/${run.id}`);

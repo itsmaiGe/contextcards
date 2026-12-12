@@ -8,6 +8,8 @@ const LABEL = "com.contextcards.collector";
 const plistPath = () => path.join(home(), "Library", "LaunchAgents", `${LABEL}.plist`);
 const unitPath = () => path.join(home(), ".config", "systemd", "user", "contextcards-collector.service");
 
+// systemd splits ExecStart on spaces unless each word is quoted; "%" starts a specifier.
+const unitWord = (s) => `"${String(s).replace(/\\/g, "\\\\").replace(/"/g, '\\"').replace(/%/g, "%%")}"`;
 const xml = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
 export function installService() {
@@ -34,14 +36,14 @@ export function installService() {
     } catch {}
     fs.writeFileSync(plistPath(), plist);
     execFileSync("launchctl", ["bootstrap", `gui/${process.getuid()}`, plistPath()]);
-    return `已安装后台采集服务（launchd：${plistPath()}）`;
+    return `已安装后台服务（launchd：${plistPath()}）`;
   }
   if (process.platform === "linux") {
     const unit = `[Unit]
-Description=ContextCards collector
+Description=ContextCards local preview
 
 [Service]
-ExecStart=${node} ${cli} daemon
+ExecStart=${unitWord(node)} ${unitWord(cli)} daemon
 Restart=always
 RestartSec=30
 
@@ -52,9 +54,9 @@ WantedBy=default.target
     fs.writeFileSync(unitPath(), unit);
     execFileSync("systemctl", ["--user", "daemon-reload"]);
     execFileSync("systemctl", ["--user", "enable", "--now", "contextcards-collector.service"]);
-    return `已安装后台采集服务（systemd：${unitPath()}）`;
+    return `已安装后台服务（systemd：${unitPath()}）`;
   }
-  throw new Error("这个系统暂不支持自动安装后台服务，请自行定时运行 `ctx collect`");
+  throw new Error("这个系统暂不支持后台服务，可以手动运行 ctx collect 预览会话");
 }
 
 export function uninstallService() {

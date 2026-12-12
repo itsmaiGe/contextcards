@@ -54,13 +54,20 @@ export const TOOL_DEFS = [
   },
 ];
 
+// Calendar day on this computer, not in UTC (a card updated at 07:00 in Shanghai is still "today").
+const localDay = (iso) => {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return String(iso).slice(0, 10);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+};
+
 const OFFLINE_NOTE = "\n\n（暂时连不上 GitHub，以上来自本机缓存，可能不是最新。）";
 
 export async function callTool(cfg, name, args = {}) {
   if (name === "list_cards") {
     const { cards, offline } = await listCards(cfg, { query: args.query, category: args.category });
     if (!cards.length) return args.query || args.category ? "没有匹配的档案。可以去掉过滤条件再试。" : "档案库还是空的。";
-    const lines = cards.map((c) => `- [${c.slug}] ${c.title}（${CATEGORIES[c.slug.split("/")[0]] || ""}${c.updated ? `，更新于 ${c.updated.slice(0, 10)}` : ""}）：${c.summary}`);
+    const lines = cards.map((c) => `- [${c.slug}] ${c.title}（${CATEGORIES[c.slug.split("/")[0]] || ""}${c.updated ? `，更新于 ${localDay(c.updated)}` : ""}）：${c.summary}`);
     return `共 ${cards.length} 份档案：\n${lines.join("\n")}${offline ? OFFLINE_NOTE : ""}`;
   }
   if (name === "get_cards") {

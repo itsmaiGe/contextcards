@@ -7,15 +7,16 @@ import { CONFIG_PATH, DEVICES_DIR, INBOX_DIR, INDEX_PATH, STATUS_PATH, cardPath,
 
 export const BOT = { name: "github-actions[bot]", email: "41898282+github-actions[bot]@users.noreply.github.com" };
 
-export function git(dir, args, { input, env } = {}) {
-  return execFileSync("git", args, {
+export function git(dir, args, { input, env, trim = true } = {}) {
+  const out = execFileSync("git", args, {
     cwd: dir,
     input,
     env: { ...process.env, ...env },
     encoding: "utf8",
     stdio: ["pipe", "pipe", "pipe"],
     maxBuffer: 64 * 1024 * 1024,
-  }).trim();
+  });
+  return trim ? out.trim() : out;
 }
 
 const read = (dir, rel) => {

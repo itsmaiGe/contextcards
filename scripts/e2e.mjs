@@ -30,6 +30,7 @@ const env = {
   CONTEXTCARDS_DIR: path.join(HOME, ".contextcards"),
   CONTEXTCARDS_GITHUB_API: "http://127.0.0.1:8798",
   CONTEXTCARDS_GITHUB_WEB: "http://127.0.0.1:8798",
+  CONTEXTCARDS_RELEASES: "http://127.0.0.1:8798/releases/latest",
   CONTEXTCARDS_NO_BROWSER: "1",
   NO_COLOR: "1",
 };
@@ -139,6 +140,7 @@ try {
   // ---- status
   r = await ctx(["status"]);
   check("status shows the checklist", r.status === 0 && /✓ ② 连接电脑/.test(r.stdout) && /✓ ③ 模型测试通过（mock）/.test(r.stdout) && /档案　1 份/.test(r.stdout), r.stdout + r.stderr);
+  check("status points to a newer ctx when no background service updates it", /有新版本 9\.9\.9，运行 ctx update/.test(r.stdout), r.stdout);
 
   // ---- model change with a bad key is rejected; nothing changes
   r = await ctx(["model", "--yes", "--base-url", rc.model.base_url], { CONTEXTCARDS_API_KEY: "bad" });

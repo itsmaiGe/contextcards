@@ -1,4 +1,4 @@
-// ContextCards action 1.0.2 — built from src/action (https://github.com/itsmaige/contextcards)
+// ContextCards action 1.0.3 — built from src/action (https://github.com/itsmaige/contextcards)
 import { createRequire as __ccCreateRequire } from "node:module"; const require = __ccCreateRequire(import.meta.url);
 
 // src/action/main.mjs
@@ -517,15 +517,16 @@ import os from "node:os";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
 var BOT = { name: "github-actions[bot]", email: "41898282+github-actions[bot]@users.noreply.github.com" };
-function git(dir, args, { input: input2, env } = {}) {
-  return execFileSync("git", args, {
+function git(dir, args, { input: input2, env, trim = true } = {}) {
+  const out = execFileSync("git", args, {
     cwd: dir,
     input: input2,
     env: { ...process.env, ...env },
     encoding: "utf8",
     stdio: ["pipe", "pipe", "pipe"],
     maxBuffer: 64 * 1024 * 1024
-  }).trim();
+  });
+  return trim ? out.trim() : out;
 }
 var read = (dir, rel) => {
   try {
@@ -651,7 +652,7 @@ function commitOnTop(dir, parent, changes, message) {
 }
 
 // src/action/organize.mjs
-var VERSION = "1.0.2";
+var VERSION = "1.0.3";
 var MAX_ATTEMPTS = 5;
 var MAX_ITEMS = 20;
 var BUDGET_MS = 9 * 6e4;
@@ -772,6 +773,17 @@ var cardHash = (dir, slug) => {
   return crypto.createHash("sha256").update(text).digest("hex");
 };
 var planBase = (dir, changes) => Object.fromEntries(changes.map((c) => [c.slug, cardHash(dir, c.slug)]));
+var hashAt = (dir, commit, slug) => {
+  let text = "";
+  try {
+    text = git(dir, ["show", `${commit}:${cardPath(slug)}`], { trim: false });
+  } catch {
+  }
+  return crypto.createHash("sha256").update(text).digest("hex");
+};
+function proposalParent(dir, base, commits) {
+  return commits.find((commit) => Object.entries(base).every(([slug, h]) => hashAt(dir, commit, slug) === h)) || null;
+}
 function savedPlan(dir, item) {
   const p = item.planned;
   if (!p || !Array.isArray(p.changes) || !p.changes.length || !p.base) return null;
@@ -823,6 +835,7 @@ async function runAction(ctx) {
     }
     const started = Date.now();
     const now = ctx.now();
+    const startHead = git(dir, ["rev-parse", "HEAD"]);
     const inbox = listInbox(dir).map((rel) => readItem(dir, rel));
     const malformed = inbox.filter((it) => !it || it.retry_after && !Number.isFinite(Date.parse(it.retry_after))).length;
     const manual = ctx.event === "workflow_dispatch";
@@ -882,8 +895,13 @@ async function runAction(ctx) {
       try {
         const prior = await ctx.api("GET", "/repos/" + ctx.repo + "/pulls?state=all&head=" + encodeURIComponent(ctx.repo.split("/")[0] + ":" + branch));
         if (!prior?.some((pr) => pr.head?.ref === branch)) {
-          const head = git(dir, ["rev-parse", "HEAD"]);
-          const commit = commitOnTop(dir, head, p.changes, title);
+          const parent = proposalParent(dir, p.base, [git(dir, ["rev-parse", "HEAD"]), startHead]);
+          if (!parent) {
+            writeBack(dir, p.item, { planned: void 0, pr_attempts: void 0, retry_after: void 0 });
+            log(`${p.item._path}\uFF1A\u76F8\u5173\u6863\u6848\u5728\u672C\u6B21\u6574\u7406\u4E2D\u5DF2\u53D8\u5316\uFF0C\u4E0B\u6B21\u91CD\u65B0\u6574\u7406`);
+            continue;
+          }
+          const commit = commitOnTop(dir, parent, p.changes, title);
           git(dir, ["push", "-q", "-f", "origin", commit + ":refs/heads/" + branch]);
           await ctx.api("POST", "/repos/" + ctx.repo + "/pulls", { title, head: branch, base: "main", body: prBody(p.item, p.changes) });
         }

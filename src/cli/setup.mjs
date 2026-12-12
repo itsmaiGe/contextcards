@@ -22,6 +22,7 @@ import {
   secretExists,
   setSecret,
   startDeviceLogin,
+  recentRunIds,
   waitForRun,
 } from "./github.mjs";
 import { deviceName, entryPath, nodeBinary } from "./paths.mjs";
@@ -171,10 +172,11 @@ export async function modelStep(cfg, args, { yes = false, force = false } = {}) 
   const status = await readStatus(cfg);
   if (!change && modelReady(status, model)) return { name: shownName, cloudOk: true };
   info("在 GitHub 上实际运行一次测试（通常 30–60 秒）…");
-  const since = Date.now();
   await assertPrivate(cfg);
+  const known = await recentRunIds(cfg.token, cfg.repo).catch(() => new Set());
+  const since = Date.now();
   await dispatch(cfg.token, cfg.repo, "test");
-  const run = await waitForRun(cfg.token, cfg.repo, since, { onTick: () => process.stdout.write(dim(".")) });
+  const run = await waitForRun(cfg.token, cfg.repo, since, { known, onTick: () => process.stdout.write(dim(".")) });
   process.stdout.write("\n");
   const after = await readStatus(cfg);
   if (run?.conclusion === "success" && modelReady(after, model)) {

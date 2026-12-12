@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// ContextCards ctx 1.0.2 — built from src/cli (https://github.com/itsmaige/contextcards)
+// ContextCards ctx 1.0.3 — built from src/cli (https://github.com/itsmaige/contextcards)
 import { createRequire as __ccCreateRequire } from "node:module"; const require = __ccCreateRequire(import.meta.url);
 var __create = Object.create;
 var __defProp = Object.defineProperty;
@@ -2235,22 +2235,22 @@ var require_nacl_fast = __commonJS({
         randombytes = fn;
       };
       (function() {
-        var crypto3 = typeof self !== "undefined" ? self.crypto || self.msCrypto : null;
-        if (crypto3 && crypto3.getRandomValues) {
+        var crypto4 = typeof self !== "undefined" ? self.crypto || self.msCrypto : null;
+        if (crypto4 && crypto4.getRandomValues) {
           var QUOTA = 65536;
           nacl2.setPRNG(function(x, n) {
             var i, v = new Uint8Array(n);
             for (i = 0; i < n; i += QUOTA) {
-              crypto3.getRandomValues(v.subarray(i, i + Math.min(n - i, QUOTA)));
+              crypto4.getRandomValues(v.subarray(i, i + Math.min(n - i, QUOTA)));
             }
             for (i = 0; i < n; i++) x[i] = v[i];
             cleanup(v);
           });
         } else if (typeof __require !== "undefined") {
-          crypto3 = __require("crypto");
-          if (crypto3 && crypto3.randomBytes) {
+          crypto4 = __require("crypto");
+          if (crypto4 && crypto4.randomBytes) {
             nacl2.setPRNG(function(x, n) {
-              var i, v = crypto3.randomBytes(n);
+              var i, v = crypto4.randomBytes(n);
               for (i = 0; i < n; i++) x[i] = v[i];
               cleanup(v);
             });
@@ -3172,6 +3172,7 @@ function deviceName() {
 }
 
 // src/cli/config.mjs
+import crypto from "node:crypto";
 import fs2 from "node:fs";
 import path2 from "node:path";
 var DEFAULT_CONFIG = {
@@ -3449,6 +3450,7 @@ function modelReady(status, model) {
 }
 
 // src/cli/tools.mjs
+import crypto2 from "node:crypto";
 import fs4 from "node:fs";
 import path4 from "node:path";
 import { execFileSync } from "node:child_process";
@@ -3482,7 +3484,7 @@ function readText(f) {
 function writeText(f, text) {
   fs4.mkdirSync(path4.dirname(f), { recursive: true });
   const mode = exists(f) ? fs4.statSync(f).mode & 511 : 384;
-  const tmp = `${f}.ctx-${process.pid}.tmp`;
+  const tmp = `${f}.ctx-${crypto2.randomUUID()}.tmp`;
   fs4.writeFileSync(tmp, text, { mode });
   fs4.renameSync(tmp, f);
 }
@@ -4155,6 +4157,7 @@ import { execFileSync as execFileSync2 } from "node:child_process";
 var LABEL = "com.contextcards.collector";
 var plistPath = () => path11.join(home(), "Library", "LaunchAgents", `${LABEL}.plist`);
 var unitPath = () => path11.join(home(), ".config", "systemd", "user", "contextcards-collector.service");
+var unitWord = (s) => `"${String(s).replace(/\\/g, "\\\\").replace(/"/g, '\\"').replace(/%/g, "%%")}"`;
 var xml = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 function installService() {
   const cli = entryPath();
@@ -4181,14 +4184,14 @@ function installService() {
     }
     fs9.writeFileSync(plistPath(), plist);
     execFileSync2("launchctl", ["bootstrap", `gui/${process.getuid()}`, plistPath()]);
-    return `\u5DF2\u5B89\u88C5\u540E\u53F0\u91C7\u96C6\u670D\u52A1\uFF08launchd\uFF1A${plistPath()}\uFF09`;
+    return `\u5DF2\u5B89\u88C5\u540E\u53F0\u670D\u52A1\uFF08launchd\uFF1A${plistPath()}\uFF09`;
   }
   if (process.platform === "linux") {
     const unit = `[Unit]
-Description=ContextCards collector
+Description=ContextCards local preview
 
 [Service]
-ExecStart=${node} ${cli} daemon
+ExecStart=${unitWord(node)} ${unitWord(cli)} daemon
 Restart=always
 RestartSec=30
 
@@ -4199,9 +4202,9 @@ WantedBy=default.target
     fs9.writeFileSync(unitPath(), unit);
     execFileSync2("systemctl", ["--user", "daemon-reload"]);
     execFileSync2("systemctl", ["--user", "enable", "--now", "contextcards-collector.service"]);
-    return `\u5DF2\u5B89\u88C5\u540E\u53F0\u91C7\u96C6\u670D\u52A1\uFF08systemd\uFF1A${unitPath()}\uFF09`;
+    return `\u5DF2\u5B89\u88C5\u540E\u53F0\u670D\u52A1\uFF08systemd\uFF1A${unitPath()}\uFF09`;
   }
-  throw new Error("\u8FD9\u4E2A\u7CFB\u7EDF\u6682\u4E0D\u652F\u6301\u81EA\u52A8\u5B89\u88C5\u540E\u53F0\u670D\u52A1\uFF0C\u8BF7\u81EA\u884C\u5B9A\u65F6\u8FD0\u884C `ctx collect`");
+  throw new Error("\u8FD9\u4E2A\u7CFB\u7EDF\u6682\u4E0D\u652F\u6301\u540E\u53F0\u670D\u52A1\uFF0C\u53EF\u4EE5\u624B\u52A8\u8FD0\u884C ctx collect \u9884\u89C8\u4F1A\u8BDD");
 }
 function uninstallService() {
   const removed = [];
@@ -4253,12 +4256,12 @@ function serviceStatus() {
 }
 
 // src/cli/update.mjs
-import crypto2 from "node:crypto";
+import crypto3 from "node:crypto";
 import fs10 from "node:fs";
 import path12 from "node:path";
 var RELEASES = () => process.env.CONTEXTCARDS_RELEASES || "https://api.github.com/repos/itsmaige/contextcards/releases/latest";
-async function latestRelease() {
-  const res = await fetch(RELEASES(), { headers: { accept: "application/vnd.github+json", "user-agent": "contextcards-ctx" }, signal: AbortSignal.timeout(2e4) });
+async function latestRelease({ timeoutMs = 2e4 } = {}) {
+  const res = await fetch(RELEASES(), { headers: { accept: "application/vnd.github+json", "user-agent": "contextcards-ctx" }, signal: AbortSignal.timeout(timeoutMs) });
   if (!res.ok) throw new Error(`\u67E5\u8BE2\u65B0\u7248\u672C\u5931\u8D25\uFF08GitHub \u8FD4\u56DE ${res.status}\uFF09`);
   const r = await res.json();
   const asset = (r.assets || []).find((a) => a.name === "ctx.mjs");
@@ -4271,7 +4274,7 @@ async function installRelease(rel) {
   const res = await fetch(rel.url, { redirect: "follow", signal: AbortSignal.timeout(6e4) });
   if (!res.ok) throw new Error(`\u4E0B\u8F7D\u5931\u8D25\uFF08${res.status}\uFF09`);
   const bytes = Buffer.from(await res.arrayBuffer());
-  if (crypto2.createHash("sha256").update(bytes).digest("hex") !== rel.digest) throw new Error("\u4E0B\u8F7D\u7684\u6587\u4EF6\u4E0E\u53D1\u5E03\u8BB0\u5F55\u7684\u6821\u9A8C\u503C\u4E0D\u4E00\u81F4\uFF0C\u672A\u5B89\u88C5");
+  if (crypto3.createHash("sha256").update(bytes).digest("hex") !== rel.digest) throw new Error("\u4E0B\u8F7D\u7684\u6587\u4EF6\u4E0E\u53D1\u5E03\u8BB0\u5F55\u7684\u6821\u9A8C\u503C\u4E0D\u4E00\u81F4\uFF0C\u672A\u5B89\u88C5");
   const text = bytes.toString("utf8");
   if (!text.includes("ContextCards")) throw new Error("\u4E0B\u8F7D\u7684\u5185\u5BB9\u4E0D\u5B8C\u6574");
   const dest = installedEntry();
@@ -4511,16 +4514,20 @@ async function setSecret(token, repo, value, name = SECRET_NAME) {
 async function dispatch(token, repo, task) {
   await gh(token, "POST", `/repos/${repo}/actions/workflows/${WORKFLOW_FILE}/dispatches`, { body: { ref: "main", inputs: { task } } });
 }
+var dispatchRuns = (token, repo) => gh(token, "GET", `/repos/${repo}/actions/workflows/${WORKFLOW_FILE}/runs?event=workflow_dispatch&per_page=10`);
+async function recentRunIds(token, repo) {
+  return new Set(((await dispatchRuns(token, repo))?.workflow_runs || []).map((r) => r.id));
+}
 async function waitForRun(token, repo, since, { timeoutMs = 24e4, onTick = () => {
-} } = {}) {
+}, known = /* @__PURE__ */ new Set() } = {}) {
   const deadline = Date.now() + timeoutMs;
   let run = null;
   while (Date.now() < deadline) {
     await new Promise((r) => setTimeout(r, 5e3));
     onTick();
     if (!run) {
-      const list = await gh(token, "GET", `/repos/${repo}/actions/workflows/${WORKFLOW_FILE}/runs?event=workflow_dispatch&per_page=10`);
-      run = (list?.workflow_runs || []).find((r) => new Date(r.created_at).getTime() >= since - 15e3) || null;
+      const list = await dispatchRuns(token, repo);
+      run = (list?.workflow_runs || []).filter((r) => !known.has(r.id) && new Date(r.created_at).getTime() >= since - 15e3).pop() || null;
       if (!run) continue;
     }
     run = await gh(token, "GET", `/repos/${repo}/actions/runs/${run.id}`);
@@ -4694,12 +4701,17 @@ var TOOL_DEFS = [
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false }
   }
 ];
+var localDay = (iso) => {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return String(iso).slice(0, 10);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+};
 var OFFLINE_NOTE = "\n\n\uFF08\u6682\u65F6\u8FDE\u4E0D\u4E0A GitHub\uFF0C\u4EE5\u4E0A\u6765\u81EA\u672C\u673A\u7F13\u5B58\uFF0C\u53EF\u80FD\u4E0D\u662F\u6700\u65B0\u3002\uFF09";
 async function callTool(cfg, name, args = {}) {
   if (name === "list_cards") {
     const { cards, offline } = await listCards(cfg, { query: args.query, category: args.category });
     if (!cards.length) return args.query || args.category ? "\u6CA1\u6709\u5339\u914D\u7684\u6863\u6848\u3002\u53EF\u4EE5\u53BB\u6389\u8FC7\u6EE4\u6761\u4EF6\u518D\u8BD5\u3002" : "\u6863\u6848\u5E93\u8FD8\u662F\u7A7A\u7684\u3002";
-    const lines = cards.map((c) => `- [${c.slug}] ${c.title}\uFF08${CATEGORIES[c.slug.split("/")[0]] || ""}${c.updated ? `\uFF0C\u66F4\u65B0\u4E8E ${c.updated.slice(0, 10)}` : ""}\uFF09\uFF1A${c.summary}`);
+    const lines = cards.map((c) => `- [${c.slug}] ${c.title}\uFF08${CATEGORIES[c.slug.split("/")[0]] || ""}${c.updated ? `\uFF0C\u66F4\u65B0\u4E8E ${localDay(c.updated)}` : ""}\uFF09\uFF1A${c.summary}`);
     return `\u5171 ${cards.length} \u4EFD\u6863\u6848\uFF1A
 ${lines.join("\n")}${offline ? OFFLINE_NOTE : ""}`;
   }
@@ -5131,10 +5143,11 @@ async function modelStep(cfg, args, { yes = false, force = false } = {}) {
   const status = await readStatus(cfg);
   if (!change && modelReady(status, model)) return { name: shownName, cloudOk: true };
   info("\u5728 GitHub \u4E0A\u5B9E\u9645\u8FD0\u884C\u4E00\u6B21\u6D4B\u8BD5\uFF08\u901A\u5E38 30\u201360 \u79D2\uFF09\u2026");
-  const since = Date.now();
   await assertPrivate(cfg);
+  const known = await recentRunIds(cfg.token, cfg.repo).catch(() => /* @__PURE__ */ new Set());
+  const since = Date.now();
   await dispatch(cfg.token, cfg.repo, "test");
-  const run = await waitForRun(cfg.token, cfg.repo, since, { onTick: () => process.stdout.write(dim(".")) });
+  const run = await waitForRun(cfg.token, cfg.repo, since, { known, onTick: () => process.stdout.write(dim(".")) });
   process.stdout.write("\n");
   const after = await readStatus(cfg);
   if (run?.conclusion === "success" && modelReady(after, model)) {
@@ -5257,7 +5270,7 @@ async function runSetup(args, version) {
 }
 
 // src/cli/cli.mjs
-var VERSION = "1.0.2";
+var VERSION = "1.0.3";
 var HELP = `ContextCards ${VERSION}
 
 \u7528\u6CD5\uFF1Actx <\u547D\u4EE4>
@@ -5279,10 +5292,10 @@ var HELP = `ContextCards ${VERSION}
   sync --legacy              \u9010\u6761\u786E\u8BA4\u65E7\u7248\u672C\u4E2D\u6CA1\u6709\u76EE\u6807\u5E93\u7684\u79BB\u7EBF\u8BF4\u660E
   collect on|off             \u5F00\u542F / \u5173\u95ED\u672C\u5730\u4F1A\u8BDD\u9884\u89C8\uFF08\u9ED8\u8BA4\u5173\u95ED\uFF09
   collect [--dry-run]        \u624B\u5199\u8865\u5F55\u8BF4\u660E\uFF08--dry-run \u53EA\u5728\u672C\u673A\u9884\u89C8\uFF09
-  ignore <\u76EE\u5F55> / unignore <\u76EE\u5F55>   \u4E0D\u91C7\u96C6 / \u6062\u590D\u91C7\u96C6\u67D0\u4E2A\u76EE\u5F55\u4E0B\u7684\u4F1A\u8BDD
+  ignore <\u76EE\u5F55> / unignore <\u76EE\u5F55>   \u9884\u89C8\u65F6\u8DF3\u8FC7 / \u6062\u590D\u67D0\u4E2A\u76EE\u5F55\u4E0B\u7684\u4F1A\u8BDD
   adapters [enable|disable <\u540D\u79F0>]  \u67E5\u770B\u6216\u5F00\u5173\u4F1A\u8BDD\u6765\u6E90\uFF08codex, claude-code, antigravity, hermes\uFF09
   proxy <\u5730\u5740|off>            \u901A\u8FC7 HTTP \u4EE3\u7406\u8BBF\u95EE GitHub\uFF0C\u4F8B\u5982 ctx proxy http://127.0.0.1:7890
-  update                     \u66F4\u65B0 ctx \u5230\u6700\u65B0\u7248\u672C\uFF08\u540E\u53F0\u670D\u52A1\u4E5F\u4F1A\u81EA\u52A8\u66F4\u65B0\uFF09
+  update                     \u66F4\u65B0 ctx \u5230\u6700\u65B0\u7248\u672C\uFF08\u5F00\u542F\u672C\u5730\u9884\u89C8\u65F6\uFF0C\u540E\u53F0\u670D\u52A1\u4F1A\u81EA\u52A8\u66F4\u65B0\uFF09
   disconnect [--keep-data]   \u65AD\u5F00\u8FD9\u53F0\u7535\u8111\uFF1A\u79FB\u9664 AI \u5DE5\u5177\u914D\u7F6E\u3001\u540E\u53F0\u670D\u52A1\u548C\u672C\u5730\u6570\u636E
   mcp                        \u4EE5 MCP \u670D\u52A1\u65B9\u5F0F\u8FD0\u884C\uFF08\u7531 AI \u5DE5\u5177\u542F\u52A8\uFF0C\u4E0D\u9700\u8981\u624B\u52A8\u8FD0\u884C\uFF09
 `;
@@ -5365,6 +5378,10 @@ ${bold("\u6863\u6848")}\u3000${cards.length} \u4EFD`);
   const legacy = queued(legacyOutbox()).length;
   console.log(`
 ${bold("\u8FD9\u53F0\u7535\u8111")}\u3000${cfg.device}\uFF08ctx ${VERSION}\uFF09`);
+  if (!serviceInstalled()) {
+    const rel = await latestRelease({ timeoutMs: 5e3 }).catch(() => null);
+    if (rel && newer(rel.version, VERSION)) warn(`\u6709\u65B0\u7248\u672C ${rel.version}\uFF0C\u8FD0\u884C ctx update \u66F4\u65B0\u3002`);
+  }
   console.log(`  AI \u5DE5\u5177\uFF1A${cfg.connected.length ? cfg.connected.map((id) => TOOLS.find((t) => t.id === id)?.label || id).join("\u3001") : "\u65E0"}`);
   console.log(`  \u672C\u5730\u4F1A\u8BDD\u9884\u89C8\uFF1A${cfg.collect.enabled ? `\u5F00\u542F\uFF08\u6765\u6E90\uFF1A${cfg.collect.adapters.join("\u3001")}\uFF09` : "\u5173\u95ED"}\u3000\u540E\u53F0\u670D\u52A1\uFF1A${serviceStatus()}`);
   if (count) console.log("  \u79BB\u7EBF\u6682\u5B58\uFF1A" + count + " \u6761\uFF0C\u8054\u7F51\u540E\u8FD0\u884C ctx sync");
@@ -5477,7 +5494,7 @@ async function cmdDaemon() {
     return;
   }
   const stamp = () => (/* @__PURE__ */ new Date()).toISOString().replace("T", " ").slice(0, 19);
-  console.log(`${stamp()} \u91C7\u96C6\u670D\u52A1\u542F\u52A8\uFF08ctx ${VERSION}\uFF09`);
+  console.log(`${stamp()} \u540E\u53F0\u670D\u52A1\u542F\u52A8\uFF08ctx ${VERSION}\uFF09`);
   let lastVersionCheck = 0;
   for (; ; ) {
     if (Date.now() - lastVersionCheck > 6 * 36e5 && entryPath() === installedEntry()) {
@@ -5617,7 +5634,7 @@ async function main() {
       cmd === "ignore" ? set.add(dir) : set.delete(dir);
       cfg.collect.ignore = [...set];
       saveConfig(cfg);
-      return console.log(`${cmd === "ignore" ? "\u4E0D\u518D\u91C7\u96C6" : "\u6062\u590D\u91C7\u96C6"}\uFF1A${dir}`);
+      return console.log(`${cmd === "ignore" ? "\u9884\u89C8\u65F6\u8DF3\u8FC7" : "\u6062\u590D\u9884\u89C8"}\uFF1A${dir}`);
     }
     case "adapters": {
       const cfg = need();

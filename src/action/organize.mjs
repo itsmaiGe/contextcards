@@ -11,7 +11,7 @@ import { redact, redactDeep } from "../shared/redact.mjs";
 import { renderSection, updateReadme } from "./readme.mjs";
 import * as R from "./repo.mjs";
 
-export const VERSION = "1.0.2";
+export const VERSION = "1.0.3";
 const MAX_ATTEMPTS = 5;
 const MAX_ITEMS = 20;
 const BUDGET_MS = 9 * 60_000;
@@ -154,6 +154,19 @@ const cardHash = (dir, slug) => {
   return crypto.createHash("sha256").update(text).digest("hex");
 };
 const planBase = (dir, changes) => Object.fromEntries(changes.map((c) => [c.slug, cardHash(dir, c.slug)]));
+const hashAt = (dir, commit, slug) => {
+  let text = "";
+  try {
+    text = R.git(dir, ["show", `${commit}:${cardPath(slug)}`], { trim: false });
+  } catch {}
+  return crypto.createHash("sha256").update(text).digest("hex");
+};
+// The commit a pull request should start from: one where the cards still read exactly
+// as when the change was planned. Building on a newer version would silently undo
+// direct updates made in between, because a planned card is a complete file.
+function proposalParent(dir, base, commits) {
+  return commits.find((commit) => Object.entries(base).every(([slug, h]) => hashAt(dir, commit, slug) === h)) || null;
+}
 function savedPlan(dir, item) {
   const p = item.planned;
   if (!p || !Array.isArray(p.changes) || !p.changes.length || !p.base) return null;
@@ -208,6 +221,7 @@ export async function runAction(ctx) {
     }
     const started = Date.now();
     const now = ctx.now();
+    const startHead = R.git(dir, ["rev-parse", "HEAD"]);
     const inbox = R.listInbox(dir).map((rel) => readItem(dir, rel));
     const malformed = inbox.filter((it) => !it || (it.retry_after && !Number.isFinite(Date.parse(it.retry_after)))).length;
     // A manual run (ctx sync, or "Run workflow") retries saved pull requests right away; that costs no model call.
@@ -278,8 +292,14 @@ export async function runAction(ctx) {
       try {
         const prior = await ctx.api("GET", "/repos/" + ctx.repo + "/pulls?state=all&head=" + encodeURIComponent(ctx.repo.split("/")[0] + ":" + branch));
         if (!prior?.some((pr) => pr.head?.ref === branch)) {
-          const head = R.git(dir, ["rev-parse", "HEAD"]);
-          const commit = R.commitOnTop(dir, head, p.changes, title);
+          const parent = proposalParent(dir, p.base, [R.git(dir, ["rev-parse", "HEAD"]), startHead]);
+          if (!parent) {
+            // The cards changed several times while this was planned; plan it again next run.
+            writeBack(dir, p.item, { planned: undefined, pr_attempts: undefined, retry_after: undefined });
+            log(`${p.item._path}：相关档案在本次整理中已变化，下次重新整理`);
+            continue;
+          }
+          const commit = R.commitOnTop(dir, parent, p.changes, title);
           R.git(dir, ["push", "-q", "-f", "origin", commit + ":refs/heads/" + branch]);
           await ctx.api("POST", "/repos/" + ctx.repo + "/pulls", { title, head: branch, base: "main", body: prBody(p.item, p.changes) });
         }

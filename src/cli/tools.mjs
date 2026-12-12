@@ -2,6 +2,7 @@
 // instruction block to each tool's global instruction file. Every change is
 // wrapped in markers so `ctx disconnect` can remove exactly what was added.
 
+import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
@@ -42,7 +43,7 @@ function readText(f) {
 function writeText(f, text) {
   fs.mkdirSync(path.dirname(f), { recursive: true });
   const mode = exists(f) ? fs.statSync(f).mode & 0o777 : 0o600;
-  const tmp = `${f}.ctx-${process.pid}.tmp`;
+  const tmp = `${f}.ctx-${crypto.randomUUID()}.tmp`;
   fs.writeFileSync(tmp, text, { mode });
   fs.renameSync(tmp, f);
 }

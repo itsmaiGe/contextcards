@@ -12,7 +12,7 @@
 <p align="center">
   <img alt="GitHub" src="https://img.shields.io/badge/GitHub-免费账号就够-24292F?style=flat-square">
   <img alt="MCP" src="https://img.shields.io/badge/MCP-Codex%20%7C%20Claude%20%7C%20Gemini%20%7C%20Cursor-5B6F9A?style=flat-square">
-  <img alt="Version" src="https://img.shields.io/badge/version-1.0.2-8A7F72?style=flat-square">
+  <img alt="Version" src="https://img.shields.io/badge/version-1.0.3-8A7F72?style=flat-square">
   <img alt="License" src="https://img.shields.io/badge/license-MIT-5B6F9A?style=flat-square">
 </p>
 
@@ -260,8 +260,8 @@ App 只能访问你安装时勾选的仓库。各项权限的用途：
 
 ## 更新与卸载
 
-- **更新**：运行 `ctx update`；开了会话预览的电脑会自动更新。下载的文件要和发布记录里的校验值一致才会安装。档案库里的整理程序跟随 `itsmaige/contextcards@v1` 自动更新。
-- **工作流文件**：仓库里的 `.github/workflows/contextcards.yml` 不会自动替换。旧档案库可以对照[最新模板](template/.github/workflows/contextcards.yml)手动更新，这次更新的变化见 [1.0.2 说明](docs/1.0.2.md)。从 1.0.0 升级请先读 [1.0.1 说明](docs/1.0.1.md)。
+- **更新**：运行 `ctx update`；开了会话预览的电脑会自动更新，其他电脑在 `ctx status` 里会提示新版本。安装脚本和 `ctx update` 下载的文件都要和发布记录里的校验值一致才会安装。档案库里的整理程序跟随 `itsmaige/contextcards@v1` 自动更新。
+- **工作流文件**：仓库里的 `.github/workflows/contextcards.yml` 不会自动替换。旧档案库可以对照[最新模板](template/.github/workflows/contextcards.yml)手动更新，工作流最近一次变化在 [1.0.2](docs/1.0.2.md)。各版本说明在 [docs](docs/) 里。从 1.0.0 升级请先读 [1.0.1 说明](docs/1.0.1.md)。
 - **卸载一台电脑**：先运行 `ctx sync` 补交没发出去的说明，再运行 `ctx disconnect`，会移除 AI 工具配置、后台服务和本地数据，不会删除 GitHub 上的档案。
 - **彻底不用了**：每台电脑都 `ctx disconnect`，再到 GitHub 的 Settings → Applications 撤销授权、卸载 ContextCards。档案库删不删随你。
 

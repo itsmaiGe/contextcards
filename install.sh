@@ -5,6 +5,7 @@
 set -eu
 DIR="${CONTEXTCARDS_DIR:-$HOME/.contextcards}"
 URL="${CONTEXTCARDS_DOWNLOAD:-https://github.com/itsmaige/contextcards/releases/latest/download/ctx.mjs}"
+API="https://api.github.com/repos/itsmaige/contextcards/releases/latest"
 
 PROXY=""
 prev=""
@@ -29,18 +30,38 @@ fi
 
 mkdir -p "$DIR/app" "$DIR/bin"
 chmod 700 "$DIR"
-TMP="$DIR/app/ctx.mjs.download"
+TMP="$DIR/app/ctx.download.mjs"
+get() {
+  if [ -n "$PROXY" ] && [ "$PROXY" != "off" ]; then curl -fsSL --proxy "$PROXY" "$@"; else curl -fsSL "$@"; fi
+}
 echo "下载 ctx…"
-if [ -n "$PROXY" ] && [ "$PROXY" != "off" ]; then
-  OK=0; curl -fsSL --proxy "$PROXY" "$URL" -o "$TMP" && OK=1
-else
-  OK=0; curl -fsSL "$URL" -o "$TMP" && OK=1
-fi
+OK=0; get "$URL" -o "$TMP" && OK=1
 if [ "$OK" != 1 ] || ! grep -q "ContextCards" "$TMP"; then
   rm -f "$TMP"
   echo "下载失败，连不上 GitHub。"
   echo "在中国大陆可能需要代理：打开代理软件的 TUN / 全局模式后重试，"
   echo "或者在命令末尾加 -s -- --proxy http://127.0.0.1:7890（端口按你的代理软件填写）。"
+  exit 1
+fi
+# Compare with the SHA-256 that GitHub records for the release file (skipped if the lookup fails),
+# then make sure the file is complete JavaScript.
+if [ -z "${CONTEXTCARDS_DOWNLOAD:-}" ]; then
+  META="$(get "$API" 2>/dev/null || true)"
+  if [ -n "$META" ] && ! printf '%s' "$META" | node -e '
+    const fs = require("fs"), crypto = require("crypto");
+    let meta; try { meta = JSON.parse(fs.readFileSync(0, "utf8")); } catch { process.exit(0); }
+    const want = /^sha256:([0-9a-f]{64})$/i.exec((meta.assets || []).find((a) => a.name === "ctx.mjs")?.digest || "")?.[1];
+    if (!want) process.exit(0);
+    process.exit(crypto.createHash("sha256").update(fs.readFileSync(process.argv[1])).digest("hex") === want.toLowerCase() ? 0 : 1);
+  ' "$TMP"; then
+    rm -f "$TMP"
+    echo "下载的文件和 GitHub 发布记录的校验值不一致，已停止安装。请稍后重试。"
+    exit 1
+  fi
+fi
+if ! node --check "$TMP" 2>/dev/null; then
+  rm -f "$TMP"
+  echo "下载的文件不完整，已停止安装。请重新运行这条命令。"
   exit 1
 fi
 mv "$TMP" "$DIR/app/ctx.mjs"

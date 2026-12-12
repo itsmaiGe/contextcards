@@ -6,8 +6,8 @@ import { appDir, installedEntry } from "./paths.mjs";
 
 export const RELEASES = () => process.env.CONTEXTCARDS_RELEASES || "https://api.github.com/repos/itsmaige/contextcards/releases/latest";
 
-export async function latestRelease() {
-  const res = await fetch(RELEASES(), { headers: { accept: "application/vnd.github+json", "user-agent": "contextcards-ctx" }, signal: AbortSignal.timeout(20_000) });
+export async function latestRelease({ timeoutMs = 20_000 } = {}) {
+  const res = await fetch(RELEASES(), { headers: { accept: "application/vnd.github+json", "user-agent": "contextcards-ctx" }, signal: AbortSignal.timeout(timeoutMs) });
   if (!res.ok) throw new Error(`查询新版本失败（GitHub 返回 ${res.status}）`);
   const r = await res.json();
   const asset = (r.assets || []).find((a) => a.name === "ctx.mjs");

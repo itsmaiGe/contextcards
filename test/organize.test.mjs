@@ -328,6 +328,30 @@ describe("blocked pull requests", () => {
   });
 });
 
+describe("pull requests next to direct updates", () => {
+  it("does not undo a direct update made in the same run", async () => {
+    const card = (body, day = "01") => `---\ntitle: "D"\nsummary: ""\ntags: []\nupdated: "2026-12-${day}T00:00:00Z"\n---\n\n${body}`;
+    seedPush({
+      "cards/projects/d.md": card("## 现状\n- one\n- two\n- three\n- four\n"),
+      "inbox/a.json": item("note", "A-change: one 改为 one A", { require_review: true }),
+      "inbox/b.json": item("note", "B-change: 新增 five"),
+    });
+    const llm = mockLlm({
+      route: () => ({ targets: [{ action: "update", slug: "projects/d" }] }),
+      merge: (u) => ({ body_md: u.includes("A-change") ? "## 现状\n- one A\n- two\n- three\n- four" : "## 现状\n- one\n- two\n- three\n- four\n- five" }),
+    });
+    const start = git(remote, "rev-parse", "main");
+    await runAction(ctxFor(checkout(), { llm, api: mockApi() }));
+    expect(remoteFile("cards/projects/d.md")).toContain("- five");
+    // the proposal starts from the version it was planned on, so merging it keeps "five"
+    expect(git(remote, "rev-parse", "contextcards/a^")).toBe(start);
+    const tree = git(remote, "merge-tree", "--write-tree", "main", "contextcards/a");
+    const merged = git(remote, "show", `${tree.split("\n")[0]}:cards/projects/d.md`);
+    expect(merged).toContain("- one A");
+    expect(merged).toContain("- five");
+  });
+});
+
 describe("legacy inputs and interrupted updates", () => {
   it("never applies a session without review, including a formerly enabled auto setting", async () => {
     seedPush({ "inbox/manual.json": item("session", "typed summary", { require_review: true }) });

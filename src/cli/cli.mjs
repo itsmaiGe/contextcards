@@ -20,7 +20,7 @@ import { fmtTime } from "../action/readme.mjs";
 import { connectTools, modelStep, registerDevice, runSetup } from "./setup.mjs";
 import { ask, confirm, bold, dim, green, info, interactive, ok, red, warn, yellow } from "./ui.mjs";
 
-const VERSION = "1.0.2";
+const VERSION = "1.0.3";
 
 const HELP = `ContextCards ${VERSION}
 
@@ -43,10 +43,10 @@ const HELP = `ContextCards ${VERSION}
   sync --legacy              逐条确认旧版本中没有目标库的离线说明
   collect on|off             开启 / 关闭本地会话预览（默认关闭）
   collect [--dry-run]        手写补录说明（--dry-run 只在本机预览）
-  ignore <目录> / unignore <目录>   不采集 / 恢复采集某个目录下的会话
+  ignore <目录> / unignore <目录>   预览时跳过 / 恢复某个目录下的会话
   adapters [enable|disable <名称>]  查看或开关会话来源（codex, claude-code, antigravity, hermes）
   proxy <地址|off>            通过 HTTP 代理访问 GitHub，例如 ctx proxy http://127.0.0.1:7890
-  update                     更新 ctx 到最新版本（后台服务也会自动更新）
+  update                     更新 ctx 到最新版本（开启本地预览时，后台服务会自动更新）
   disconnect [--keep-data]   断开这台电脑：移除 AI 工具配置、后台服务和本地数据
   mcp                        以 MCP 服务方式运行（由 AI 工具启动，不需要手动运行）
 `;
@@ -130,6 +130,11 @@ async function cmdStatus() {
   const count = queued(outboxDir(cfg)).length;
   const legacy = queued(legacyOutbox()).length;
   console.log(`\n${bold("这台电脑")}　${cfg.device}（ctx ${VERSION}）`);
+  // Without the background service nothing updates ctx automatically, so say when a new version exists.
+  if (!serviceInstalled()) {
+    const rel = await latestRelease({ timeoutMs: 5000 }).catch(() => null);
+    if (rel && newer(rel.version, VERSION)) warn(`有新版本 ${rel.version}，运行 ctx update 更新。`);
+  }
   console.log(`  AI 工具：${cfg.connected.length ? cfg.connected.map((id) => TOOLS.find((t) => t.id === id)?.label || id).join("、") : "无"}`);
   console.log(`  本地会话预览：${cfg.collect.enabled ? `开启（来源：${cfg.collect.adapters.join("、")}）` : "关闭"}　后台服务：${serviceStatus()}`);
   if (count) console.log("  离线暂存：" + count + " 条，联网后运行 ctx sync");
@@ -246,7 +251,7 @@ async function cmdDaemon() {
     return;
   }
   const stamp = () => new Date().toISOString().replace("T", " ").slice(0, 19);
-  console.log(`${stamp()} 采集服务启动（ctx ${VERSION}）`);
+  console.log(`${stamp()} 后台服务启动（ctx ${VERSION}）`);
   let lastVersionCheck = 0;
   for (;;) {
     if (Date.now() - lastVersionCheck > 6 * 3600_000 && entryPath() === installedEntry()) {
@@ -386,7 +391,7 @@ async function main() {
       cmd === "ignore" ? set.add(dir) : set.delete(dir);
       cfg.collect.ignore = [...set];
       saveConfig(cfg);
-      return console.log(`${cmd === "ignore" ? "不再采集" : "恢复采集"}：${dir}`);
+      return console.log(`${cmd === "ignore" ? "预览时跳过" : "恢复预览"}：${dir}`);
     }
     case "adapters": {
       const cfg = need();
