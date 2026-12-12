@@ -20,11 +20,6 @@
   <a href="#快速开始">快速开始</a> · <a href="#日常使用">日常使用</a> · <a href="#常见问题">常见问题</a> · <a href="#更新与卸载">更新与卸载</a> · <a href="#english">English</a>
 </p>
 
-<p align="center">
-  <img src="docs/home.png" alt="档案库首页" width="88%"><br>
-  <sub>档案库首页：档案目录、待确认的修改和最近一次整理</sub>
-</p>
-
 ## 这是什么
 
 在 Claude Code 里刚配好的服务器，换到 Codex 问，它并不知道，又得从头讲一遍。
@@ -53,15 +48,6 @@ flowchart LR
 - **电脑上的 `ctx`**：AI 工具通过它读写档案。上传前会遮盖常见的密码和 Key。日常不调用模型，只在设置或更换模型时测试一次。
 - **GitHub Actions**：在你的仓库里运行，用你填的模型把交上来的说明整理进对应档案。
 - **直接生效还是先核对**：普通的小修改直接生效，包括按你说的新值更新版本号、端口、地址。大幅改写、删除整份档案、删改注意事项，或原有信息被改掉却没给出新值时，会开一个 Pull Request，你点合并才生效。
-
-<table>
-  <tr>
-    <td width="50%"><img src="docs/card.png" alt="一份档案"><p align="center"><sub>一份档案：普通的 Markdown 文件</sub></p></td>
-    <td width="50%"><img src="docs/pr.png" alt="待确认的修改"><p align="center"><sub>待确认的修改：写明原因，核对后合并或关闭</sub></p></td>
-  </tr>
-</table>
-
-截图中为演示数据。
 
 ## 快速开始
 
@@ -93,8 +79,6 @@ curl -fsSL https://raw.githubusercontent.com/itsmaige/contextcards/main/install.
 2. **安装 ContextCards**：第一次用会让你安装 GitHub App。安装页面选 *Only select repositories*，只勾刚才建的档案库
 3. **填模型**：接口地址、模型名、API Key。填完先在本机测一次，再在 GitHub 上实际跑一次
 4. **配置 AI 工具**：自动找到电脑上的 Codex、Claude Code 等，把 ContextCards 加进去
-
-<p align="center"><img src="docs/setup.png" alt="安装过程" width="88%"><br><sub>安装过程</sub></p>
 
 完成后重启已经打开的 AI 工具。换一台电脑，再运行一次这行命令，选同一个档案库，模型不用重新填。
 
