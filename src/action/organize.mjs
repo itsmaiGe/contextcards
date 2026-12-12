@@ -1,16 +1,17 @@
 // The organizer: runs inside the archive repository's GitHub Actions workflow.
 //   notes (submitted by AI tools)      → merged into cards and committed to main
 //   sessions (collected conversation)  → merged into cards on a branch, opened as a pull request
+import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import { INBOX_DIR, normalizeSlug, boundModel, modelReady } from "../shared/cards.mjs";
+import { INBOX_DIR, cardPath, normalizeSlug, boundModel, modelReady } from "../shared/cards.mjs";
 import { chatJson, checkTest, friendlyLlmError, LlmError } from "../shared/llm.mjs";
 import { mergeSystem, mergeUser, ROUTER_SYSTEM, routerUser, TEST_SYSTEM, TEST_USER } from "../shared/prompts.mjs";
 import { redact, redactDeep } from "../shared/redact.mjs";
 import { renderSection, updateReadme } from "./readme.mjs";
 import * as R from "./repo.mjs";
 
-export const VERSION = "1.0.1";
+export const VERSION = "1.0.2";
 const MAX_ATTEMPTS = 5;
 const MAX_ITEMS = 20;
 const BUDGET_MS = 9 * 60_000;
@@ -33,15 +34,42 @@ function parseTargets(raw) {
   });
 }
 
-// Small edits can be applied directly. Loss of facts, broad rewrites and
-// edits outside the requested subject need a human diff, not a second guess.
+// Dates are bookkeeping ("最后更新"), not facts worth a review.
+const DATE = /\d{4}[-/.年]\d{1,2}[-/.月]\d{1,2}日?(?:[ T]\d{1,2}:\d{2}(?::\d{2})?(?:\.\d+)?Z?)?/g;
+const FACT = /[\x60][^\x60\n]+[\x60]|(?:https?:\/\/|\/)[^\s，。；、）]+|[a-z0-9-]+(?:\.[a-z0-9-]+)+|\b\d{2,5}\b/gi;
+const RULE = /^.*(?:禁止|不得|必须|不要|MUST|NEVER|注意事项).*$/gim;
+const MAX_REPLACED_FACTS = 3;
+const tokensOf = (text) => new Set(String(text || "").toLowerCase().match(/[a-z0-9]+/g) || []);
+export const factsOf = (text) => new Set(String(text || "").replace(DATE, " ").match(FACT) || []);
+
+// Small edits apply directly. A changed address, command or number is a small
+// edit only when the submitted note supplies the new value (e.g. "升级到 2.15.0").
+// Lost facts with no replacement from the note, changed warnings, broad rewrites
+// and edits outside the requested subject need a human diff.
 export function reviewReason(card, next, item, count) {
   if (count > 1 || (item.slug_hint && item.slug_hint !== next.slug)) return "涉及多个档案或与指定目标不符";
   if (!card) return "";
   const old = card.body.trim();
   if (next.body.length < old.length * 0.75) return "正文缩短超过四分之一";
-  const facts = old.match(/[\x60][^\x60\n]+[\x60]|(?:https?:\/\/|\/)[^\s，。；、）]+|[a-z0-9-]+(?:\.[a-z0-9-]+)+|\b\d{2,5}\b|^.*(?:禁止|不得|必须|不要|MUST|NEVER|注意事项).*$/gim) || [];
-  if (facts.some((fact) => !next.body.includes(fact))) return "原有地址、命令、数字或重要提示被改动";
+  if ((old.match(RULE) || []).some((line) => !next.body.includes(line.trim()))) return "原有的重要提示被改动或删除";
+  const before = factsOf(old);
+  const lost = [...before].filter((fact) => !next.body.includes(fact));
+  if (lost.length) {
+    const source = String(item.content || "");
+    const oldTokens = tokensOf(old);
+    const sourceTokens = tokensOf(source);
+    // A new fact comes from the note when the note contains it, or when the note
+    // supplies its new parts and the rest was already in the card
+    // ("端口改成 3002" turns `--port 3001` into `--port 3002`).
+    const fromNote = (fact) => {
+      if (source.includes(fact)) return true;
+      const t = [...tokensOf(fact)];
+      return t.every((x) => oldTokens.has(x) || sourceTokens.has(x)) && t.some((x) => sourceTokens.has(x) && !oldTokens.has(x));
+    };
+    const supplied = [...factsOf(next.body)].filter((fact) => !before.has(fact) && fromNote(fact)).length;
+    if (lost.length > MAX_REPLACED_FACTS) return "原有地址、命令或数字改动较多";
+    if (lost.length > supplied) return "原有地址、命令或数字被改动，提交内容中没有对应的新值";
+  }
   const lines = old.split("\n").map((l) => l.trim()).filter((l) => l && !l.startsWith("#"));
   const removed = lines.filter((l) => !next.body.includes(l));
   if (removed.length > lines.length / 2 && (lines.length > 1 || old.length > 40)) return "正文大幅改写";
@@ -113,6 +141,33 @@ function writeBack(dir, item, patch) {
   R.writeFile(dir, _path, JSON.stringify({ ...rest, ...patch }, null, 2) + "\n");
 }
 
+const PR_BLOCKED = "仓库设置不允许 GitHub Actions 创建 Pull Request。请在仓库 Settings → Actions → General 勾选 Allow GitHub Actions to create and approve pull requests，然后运行 ctx sync";
+const PR_UNKNOWN = "暂时无法确认修改提议是否已创建，已保留收件，稍后重试";
+
+// Fingerprint of the cards a plan was based on. A saved plan is reused only while
+// these cards are unchanged, so retrying a pull request does not call the model again.
+const cardHash = (dir, slug) => {
+  let text = "";
+  try {
+    text = fs.readFileSync(path.join(dir, cardPath(slug)), "utf8");
+  } catch {}
+  return crypto.createHash("sha256").update(text).digest("hex");
+};
+const planBase = (dir, changes) => Object.fromEntries(changes.map((c) => [c.slug, cardHash(dir, c.slug)]));
+function savedPlan(dir, item) {
+  const p = item.planned;
+  if (!p || !Array.isArray(p.changes) || !p.changes.length || !p.base) return null;
+  const ok = p.changes.every((c) => normalizeSlug(c?.slug) === c.slug && p.base[c.slug] === cardHash(dir, c.slug));
+  return ok ? p.changes : null;
+}
+
+// Waiting time before the next pull request attempt: 1h, 3h, 9h, then daily when
+// the repository forbids it; 30 min doubling up to 6h when the outcome was unclear.
+function prRetryAfter(now, attempts, blocked) {
+  const minutes = blocked ? Math.min(24 * 60, 60 * 3 ** (attempts - 1)) : Math.min(6 * 60, 30 * 2 ** (attempts - 1));
+  return new Date(now.getTime() + minutes * 60_000).toISOString();
+}
+
 /**
  * Run one task. Dependencies are injected so tests can run it against a local git remote.
  * ctx: { dir, repo, task, event, payload, model, config, llm, api, now }
@@ -155,8 +210,10 @@ export async function runAction(ctx) {
     const now = ctx.now();
     const inbox = R.listInbox(dir).map((rel) => readItem(dir, rel));
     const malformed = inbox.filter((it) => !it || (it.retry_after && !Number.isFinite(Date.parse(it.retry_after)))).length;
+    // A manual run (ctx sync, or "Run workflow") retries saved pull requests right away; that costs no model call.
+    const manual = ctx.event === "workflow_dispatch";
     const items = inbox
-      .filter((it) => it && (!it.retry_after || new Date(it.retry_after) <= now))
+      .filter((it) => it && (!it.retry_after || new Date(it.retry_after) <= now || (manual && it.planned)))
       // notes first, so pull requests are based on cards that already include them
       .sort((a, b) => (a.kind === b.kind ? a._path.localeCompare(b._path) : a.kind === "note" ? -1 : 1))
       .slice(0, MAX_ITEMS);
@@ -169,14 +226,17 @@ export async function runAction(ctx) {
       if (Date.now() - started > BUDGET_MS) break;
       try {
         if (!["session", "note"].includes(item.kind) || !item.content.trim()) throw new LlmError("收件内容或类型不完整", true);
-        const changes = await plan(ctx, item);
+        const reused = savedPlan(dir, item);
+        const changes = reused || await plan(ctx, item);
+        if (reused) log(`${item._path}：沿用上次整理结果，未调用模型`);
+        const base = reused ? item.planned.base : planBase(dir, changes);
         const auto = item.kind === "note" && !item.require_review &&
           !changes.some((c) => c.action === "delete" || c.review);
         const now2 = auto ? changes : [];
         const later = auto ? [] : changes;
         for (const c of now2) R.writeCard(dir, c.card);
         if (now2.length) results.push(describe(now2));
-        if (later.length) proposals.push({ item, changes: later });
+        if (later.length) proposals.push({ item, changes: later, base });
         else done.push(item);
         if (!changes.length) log(`${item._path}：无需改动`);
       } catch (e) {
@@ -192,7 +252,7 @@ export async function runAction(ctx) {
           R.removeFile(dir, _path);
         } else {
           const retry = new Date(now.getTime() + Math.min(60, 2 ** attempts) * 60_000).toISOString();
-          writeBack(dir, item, { attempts, last_error: err.message, retry_after: retry });
+          writeBack(dir, item, { attempts, last_error: err.message, retry_after: retry, planned: undefined, pr_attempts: undefined });
         }
         log(`${item._path}：${err.message}`);
       }
@@ -209,6 +269,10 @@ export async function runAction(ctx) {
     let prError = "";
     let opened = 0;
     for (const p of proposals) {
+      if (prError) {
+        deferProposal(p, prError === PR_BLOCKED);
+        continue;
+      }
       const branch = `${BRANCH_PREFIX}${p.item._path.replace(`${INBOX_DIR}/`, "").replace(/\.json$/, "")}`;
       const title = `待确认：${describe(p.changes)}`.slice(0, 120);
       try {
@@ -223,17 +287,26 @@ export async function runAction(ctx) {
         opened++;
         results.push(`已提交修改提议：${describe(p.changes)}`);
       } catch (e) {
-        prError = /not permitted to create or approve pull requests/i.test(String(e.message))
-          ? "仓库设置不允许 GitHub Actions 创建 Pull Request"
-          : "暂时无法确认修改提议是否已创建，已保留收件。";
+        prError = /not permitted to create or approve pull requests/i.test(String(e.message)) ? PR_BLOCKED : PR_UNKNOWN;
         // A timeout may mean GitHub accepted the PR. Never delete that branch on an ambiguous error.
         log(prError);
-        break;
+        deferProposal(p, prError === PR_BLOCKED);
       }
     }
-    status.pr_error = prError;
+    // Keep the change and wait before the next attempt, instead of asking the model again every run.
+    function deferProposal(p, blocked) {
+      const prAttempts = (p.item.pr_attempts || 0) + 1;
+      writeBack(dir, p.item, {
+        planned: { base: p.base, changes: p.changes },
+        pr_attempts: prAttempts,
+        retry_after: prRetryAfter(now, prAttempts, blocked),
+        last_error: blocked ? PR_BLOCKED : PR_UNKNOWN,
+      });
+    }
 
     const remaining = R.listInbox(dir).map((rel) => readItem(dir, rel));
+    // Report a blocked pull request until it goes through, not only on the run that hit it.
+    status.pr_error = prError || (remaining.some((i) => i?.planned) ? status.pr_error || PR_UNKNOWN : "");
     const waiting = remaining.filter((i) => i?.retry_after && new Date(i.retry_after) > now);
     status.queue = {
       waiting: waiting.length,

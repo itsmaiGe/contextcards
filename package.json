@@ -1,6 +1,6 @@
 {
   "name": "contextcards",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "private": true,
   "type": "module",
   "description": "ContextCards: a personal context library for AI tools, kept in your own private GitHub repository.",

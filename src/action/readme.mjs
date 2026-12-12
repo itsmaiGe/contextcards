@@ -74,7 +74,7 @@ export function renderSection({ repo, cards, devices, status, pending, failed, c
     lines.push("- **收件箱**：待处理 " + q.pending + "，待重试 " + q.waiting + "，失败 " + q.failed);
     if (q.earliest) lines.push("- 最早可重试：" + t(q.earliest) + "。等待下次运行，或在到时后运行 `ctx sync`。");
   }
-  if (status.pr_error) lines.push(`- **无法创建修改提议**：${cell(status.pr_error).slice(0, 200)}。请检查仓库权限与 Actions。`);
+  if (status.pr_error) lines.push(`- **无法创建修改提议**：${cell(status.pr_error).slice(0, 300)}。`);
   if (failed?.length) lines.push(`- **整理失败**：${failed.length} 条，放在 \`inbox/failed/\`。移回 \`inbox/\` 会重新整理，直接删除则放弃。`);
   if (devices.length) lines.push(`- **电脑**：${devices.map((d) => `${d.name}（${t(d.connected_at).slice(0, 10)}）`).join("、")}`);
   out.push(`## 状态\n\n${lines.join("\n")}`);

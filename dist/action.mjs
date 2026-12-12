@@ -1,4 +1,4 @@
-// ContextCards action 1.0.1 — built from src/action (https://github.com/itsmaige/contextcards)
+// ContextCards action 1.0.2 — built from src/action (https://github.com/itsmaige/contextcards)
 import { createRequire as __ccCreateRequire } from "node:module"; const require = __ccCreateRequire(import.meta.url);
 
 // src/action/main.mjs
@@ -36,6 +36,7 @@ function makeApi(token, base = process.env.GITHUB_API_URL || "https://api.github
 }
 
 // src/action/organize.mjs
+import crypto from "node:crypto";
 import fs2 from "node:fs";
 import path2 from "node:path";
 
@@ -488,7 +489,7 @@ ${list.map((c) => `| [${cell(c.title)}](cards/${c.slug}.md) | ${cell(c.summary)}
     lines.push("- **\u6536\u4EF6\u7BB1**\uFF1A\u5F85\u5904\u7406 " + q.pending + "\uFF0C\u5F85\u91CD\u8BD5 " + q.waiting + "\uFF0C\u5931\u8D25 " + q.failed);
     if (q.earliest) lines.push("- \u6700\u65E9\u53EF\u91CD\u8BD5\uFF1A" + t(q.earliest) + "\u3002\u7B49\u5F85\u4E0B\u6B21\u8FD0\u884C\uFF0C\u6216\u5728\u5230\u65F6\u540E\u8FD0\u884C `ctx sync`\u3002");
   }
-  if (status.pr_error) lines.push(`- **\u65E0\u6CD5\u521B\u5EFA\u4FEE\u6539\u63D0\u8BAE**\uFF1A${cell(status.pr_error).slice(0, 200)}\u3002\u8BF7\u68C0\u67E5\u4ED3\u5E93\u6743\u9650\u4E0E Actions\u3002`);
+  if (status.pr_error) lines.push(`- **\u65E0\u6CD5\u521B\u5EFA\u4FEE\u6539\u63D0\u8BAE**\uFF1A${cell(status.pr_error).slice(0, 300)}\u3002`);
   if (failed?.length) lines.push(`- **\u6574\u7406\u5931\u8D25**\uFF1A${failed.length} \u6761\uFF0C\u653E\u5728 \`inbox/failed/\`\u3002\u79FB\u56DE \`inbox/\` \u4F1A\u91CD\u65B0\u6574\u7406\uFF0C\u76F4\u63A5\u5220\u9664\u5219\u653E\u5F03\u3002`);
   if (devices.length) lines.push(`- **\u7535\u8111**\uFF1A${devices.map((d) => `${d.name}\uFF08${t(d.connected_at).slice(0, 10)}\uFF09`).join("\u3001")}`);
   out.push(`## \u72B6\u6001
@@ -650,7 +651,7 @@ function commitOnTop(dir, parent, changes, message) {
 }
 
 // src/action/organize.mjs
-var VERSION = "1.0.1";
+var VERSION = "1.0.2";
 var MAX_ATTEMPTS = 5;
 var MAX_ITEMS = 20;
 var BUDGET_MS = 9 * 6e4;
@@ -670,13 +671,33 @@ function parseTargets(raw) {
     return { action: t.action, slug, title: redact(String(t.title || "")).slice(0, 120), why: redact(String(t.why || "")).slice(0, 300) };
   });
 }
+var DATE = /\d{4}[-/.年]\d{1,2}[-/.月]\d{1,2}日?(?:[ T]\d{1,2}:\d{2}(?::\d{2})?(?:\.\d+)?Z?)?/g;
+var FACT = /[\x60][^\x60\n]+[\x60]|(?:https?:\/\/|\/)[^\s，。；、）]+|[a-z0-9-]+(?:\.[a-z0-9-]+)+|\b\d{2,5}\b/gi;
+var RULE = /^.*(?:禁止|不得|必须|不要|MUST|NEVER|注意事项).*$/gim;
+var MAX_REPLACED_FACTS = 3;
+var tokensOf = (text) => new Set(String(text || "").toLowerCase().match(/[a-z0-9]+/g) || []);
+var factsOf = (text) => new Set(String(text || "").replace(DATE, " ").match(FACT) || []);
 function reviewReason(card, next, item, count) {
   if (count > 1 || item.slug_hint && item.slug_hint !== next.slug) return "\u6D89\u53CA\u591A\u4E2A\u6863\u6848\u6216\u4E0E\u6307\u5B9A\u76EE\u6807\u4E0D\u7B26";
   if (!card) return "";
   const old = card.body.trim();
   if (next.body.length < old.length * 0.75) return "\u6B63\u6587\u7F29\u77ED\u8D85\u8FC7\u56DB\u5206\u4E4B\u4E00";
-  const facts = old.match(/[\x60][^\x60\n]+[\x60]|(?:https?:\/\/|\/)[^\s，。；、）]+|[a-z0-9-]+(?:\.[a-z0-9-]+)+|\b\d{2,5}\b|^.*(?:禁止|不得|必须|不要|MUST|NEVER|注意事项).*$/gim) || [];
-  if (facts.some((fact) => !next.body.includes(fact))) return "\u539F\u6709\u5730\u5740\u3001\u547D\u4EE4\u3001\u6570\u5B57\u6216\u91CD\u8981\u63D0\u793A\u88AB\u6539\u52A8";
+  if ((old.match(RULE) || []).some((line) => !next.body.includes(line.trim()))) return "\u539F\u6709\u7684\u91CD\u8981\u63D0\u793A\u88AB\u6539\u52A8\u6216\u5220\u9664";
+  const before = factsOf(old);
+  const lost = [...before].filter((fact) => !next.body.includes(fact));
+  if (lost.length) {
+    const source = String(item.content || "");
+    const oldTokens = tokensOf(old);
+    const sourceTokens = tokensOf(source);
+    const fromNote = (fact) => {
+      if (source.includes(fact)) return true;
+      const t = [...tokensOf(fact)];
+      return t.every((x) => oldTokens.has(x) || sourceTokens.has(x)) && t.some((x) => sourceTokens.has(x) && !oldTokens.has(x));
+    };
+    const supplied = [...factsOf(next.body)].filter((fact) => !before.has(fact) && fromNote(fact)).length;
+    if (lost.length > MAX_REPLACED_FACTS) return "\u539F\u6709\u5730\u5740\u3001\u547D\u4EE4\u6216\u6570\u5B57\u6539\u52A8\u8F83\u591A";
+    if (lost.length > supplied) return "\u539F\u6709\u5730\u5740\u3001\u547D\u4EE4\u6216\u6570\u5B57\u88AB\u6539\u52A8\uFF0C\u63D0\u4EA4\u5185\u5BB9\u4E2D\u6CA1\u6709\u5BF9\u5E94\u7684\u65B0\u503C";
+  }
   const lines = old.split("\n").map((l) => l.trim()).filter((l) => l && !l.startsWith("#"));
   const removed = lines.filter((l) => !next.body.includes(l));
   if (removed.length > lines.length / 2 && (lines.length > 1 || old.length > 40)) return "\u6B63\u6587\u5927\u5E45\u6539\u5199";
@@ -740,6 +761,27 @@ function writeBack(dir, item, patch) {
   const { _path, ...rest } = item;
   writeFile(dir, _path, JSON.stringify({ ...rest, ...patch }, null, 2) + "\n");
 }
+var PR_BLOCKED = "\u4ED3\u5E93\u8BBE\u7F6E\u4E0D\u5141\u8BB8 GitHub Actions \u521B\u5EFA Pull Request\u3002\u8BF7\u5728\u4ED3\u5E93 Settings \u2192 Actions \u2192 General \u52FE\u9009 Allow GitHub Actions to create and approve pull requests\uFF0C\u7136\u540E\u8FD0\u884C ctx sync";
+var PR_UNKNOWN = "\u6682\u65F6\u65E0\u6CD5\u786E\u8BA4\u4FEE\u6539\u63D0\u8BAE\u662F\u5426\u5DF2\u521B\u5EFA\uFF0C\u5DF2\u4FDD\u7559\u6536\u4EF6\uFF0C\u7A0D\u540E\u91CD\u8BD5";
+var cardHash = (dir, slug) => {
+  let text = "";
+  try {
+    text = fs2.readFileSync(path2.join(dir, cardPath(slug)), "utf8");
+  } catch {
+  }
+  return crypto.createHash("sha256").update(text).digest("hex");
+};
+var planBase = (dir, changes) => Object.fromEntries(changes.map((c) => [c.slug, cardHash(dir, c.slug)]));
+function savedPlan(dir, item) {
+  const p = item.planned;
+  if (!p || !Array.isArray(p.changes) || !p.changes.length || !p.base) return null;
+  const ok = p.changes.every((c) => normalizeSlug(c?.slug) === c.slug && p.base[c.slug] === cardHash(dir, c.slug));
+  return ok ? p.changes : null;
+}
+function prRetryAfter(now, attempts, blocked) {
+  const minutes = blocked ? Math.min(24 * 60, 60 * 3 ** (attempts - 1)) : Math.min(6 * 60, 30 * 2 ** (attempts - 1));
+  return new Date(now.getTime() + minutes * 6e4).toISOString();
+}
 async function runAction(ctx) {
   ctx.llm ??= chatJson;
   ctx.now ??= () => /* @__PURE__ */ new Date();
@@ -767,6 +809,15 @@ async function runAction(ctx) {
     }
   }
   if (ctx.task !== "test") {
+    let deferProposal = function(p, blocked) {
+      const prAttempts = (p.item.pr_attempts || 0) + 1;
+      writeBack(dir, p.item, {
+        planned: { base: p.base, changes: p.changes },
+        pr_attempts: prAttempts,
+        retry_after: prRetryAfter(now, prAttempts, blocked),
+        last_error: blocked ? PR_BLOCKED : PR_UNKNOWN
+      });
+    };
     if (ctx.model.revision && !modelReady(status, ctx.model) && listInbox(dir).length) {
       throw new Error("\u5F53\u524D\u6A21\u578B\u5C1A\u672A\u5728 GitHub \u901A\u8FC7\u6D4B\u8BD5\uFF0C\u6536\u4EF6\u7BB1\u5DF2\u4FDD\u7559\u3002\u8BF7\u8FD0\u884C ctx model\u3002");
     }
@@ -774,7 +825,8 @@ async function runAction(ctx) {
     const now = ctx.now();
     const inbox = listInbox(dir).map((rel) => readItem(dir, rel));
     const malformed = inbox.filter((it) => !it || it.retry_after && !Number.isFinite(Date.parse(it.retry_after))).length;
-    const items = inbox.filter((it) => it && (!it.retry_after || new Date(it.retry_after) <= now)).sort((a, b) => a.kind === b.kind ? a._path.localeCompare(b._path) : a.kind === "note" ? -1 : 1).slice(0, MAX_ITEMS);
+    const manual = ctx.event === "workflow_dispatch";
+    const items = inbox.filter((it) => it && (!it.retry_after || new Date(it.retry_after) <= now || manual && it.planned)).sort((a, b) => a.kind === b.kind ? a._path.localeCompare(b._path) : a.kind === "note" ? -1 : 1).slice(0, MAX_ITEMS);
     const results = [];
     const proposals = [];
     const done = [];
@@ -783,13 +835,16 @@ async function runAction(ctx) {
       if (Date.now() - started > BUDGET_MS) break;
       try {
         if (!["session", "note"].includes(item.kind) || !item.content.trim()) throw new LlmError("\u6536\u4EF6\u5185\u5BB9\u6216\u7C7B\u578B\u4E0D\u5B8C\u6574", true);
-        const changes = await plan(ctx, item);
+        const reused = savedPlan(dir, item);
+        const changes = reused || await plan(ctx, item);
+        if (reused) log(`${item._path}\uFF1A\u6CBF\u7528\u4E0A\u6B21\u6574\u7406\u7ED3\u679C\uFF0C\u672A\u8C03\u7528\u6A21\u578B`);
+        const base = reused ? item.planned.base : planBase(dir, changes);
         const auto = item.kind === "note" && !item.require_review && !changes.some((c) => c.action === "delete" || c.review);
         const now2 = auto ? changes : [];
         const later = auto ? [] : changes;
         for (const c of now2) writeCard(dir, c.card);
         if (now2.length) results.push(describe(now2));
-        if (later.length) proposals.push({ item, changes: later });
+        if (later.length) proposals.push({ item, changes: later, base });
         else done.push(item);
         if (!changes.length) log(`${item._path}\uFF1A\u65E0\u9700\u6539\u52A8`);
       } catch (e) {
@@ -805,7 +860,7 @@ async function runAction(ctx) {
           removeFile(dir, _path);
         } else {
           const retry = new Date(now.getTime() + Math.min(60, 2 ** attempts) * 6e4).toISOString();
-          writeBack(dir, item, { attempts, last_error: err.message, retry_after: retry });
+          writeBack(dir, item, { attempts, last_error: err.message, retry_after: retry, planned: void 0, pr_attempts: void 0 });
         }
         log(`${item._path}\uFF1A${err.message}`);
       }
@@ -818,6 +873,10 @@ async function runAction(ctx) {
     let prError = "";
     let opened = 0;
     for (const p of proposals) {
+      if (prError) {
+        deferProposal(p, prError === PR_BLOCKED);
+        continue;
+      }
       const branch = `${BRANCH_PREFIX}${p.item._path.replace(`${INBOX_DIR}/`, "").replace(/\.json$/, "")}`;
       const title = `\u5F85\u786E\u8BA4\uFF1A${describe(p.changes)}`.slice(0, 120);
       try {
@@ -832,13 +891,13 @@ async function runAction(ctx) {
         opened++;
         results.push(`\u5DF2\u63D0\u4EA4\u4FEE\u6539\u63D0\u8BAE\uFF1A${describe(p.changes)}`);
       } catch (e) {
-        prError = /not permitted to create or approve pull requests/i.test(String(e.message)) ? "\u4ED3\u5E93\u8BBE\u7F6E\u4E0D\u5141\u8BB8 GitHub Actions \u521B\u5EFA Pull Request" : "\u6682\u65F6\u65E0\u6CD5\u786E\u8BA4\u4FEE\u6539\u63D0\u8BAE\u662F\u5426\u5DF2\u521B\u5EFA\uFF0C\u5DF2\u4FDD\u7559\u6536\u4EF6\u3002";
+        prError = /not permitted to create or approve pull requests/i.test(String(e.message)) ? PR_BLOCKED : PR_UNKNOWN;
         log(prError);
-        break;
+        deferProposal(p, prError === PR_BLOCKED);
       }
     }
-    status.pr_error = prError;
     const remaining = listInbox(dir).map((rel) => readItem(dir, rel));
+    status.pr_error = prError || (remaining.some((i) => i?.planned) ? status.pr_error || PR_UNKNOWN : "");
     const waiting = remaining.filter((i) => i?.retry_after && new Date(i.retry_after) > now);
     status.queue = {
       waiting: waiting.length,

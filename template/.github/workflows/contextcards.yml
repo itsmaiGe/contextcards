@@ -19,7 +19,7 @@ on:
         required: false
         default: organize
   schedule:
-    - cron: "17 * * * *"
+    - cron: "17 */3 * * *"
 
 permissions:
   contents: write
@@ -31,7 +31,8 @@ concurrency:
 
 jobs:
   organize:
-    if: github.event.repository.private == true
+    # Scheduled runs carry no repository details in the event; the action itself checks the repository is private.
+    if: github.event_name == 'schedule' || github.event.repository.private == true
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:

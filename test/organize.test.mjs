@@ -141,7 +141,8 @@ describe("organizer", () => {
     await expect(runAction(ctxFor(checkout(), { llm, api }))).rejects.toThrow(/Pull Request/);
     expect(remoteFile("inbox/20261212T020000Z-mac-cccc.json")).not.toBe(null);
     const status = JSON.parse(remoteFile(".contextcards/status.json"));
-    expect(status.pr_error).toBe("仓库设置不允许 GitHub Actions 创建 Pull Request");
+    expect(status.pr_error).toContain("仓库设置不允许 GitHub Actions 创建 Pull Request");
+    expect(status.pr_error).toContain("ctx sync");
     expect(remoteFile("README.md")).toContain("无法创建修改提议");
     expect(api.calls.some((c) => c.method === "DELETE" && c.path.includes("contextcards/20261212T020000Z-mac-cccc"))).toBe(false);
   });
@@ -247,6 +248,83 @@ describe("review and recovery", () => {
     const { status } = await runAction(ctxFor(checkout(), { api: mockApi(), llm: async () => ({ targets: [] }) }));
     expect(status.queue.pending).toBe(1);
     expect(status.last_run.processed).toBe(20);
+  });
+});
+
+describe("routine updates", () => {
+  const slug = "projects/app";
+  const file = "cards/" + slug + ".md";
+  const card = (body) => '---\ntitle: "App"\nsummary: "s"\ntags: []\nupdated: "2026-12-01T00:00:00Z"\n---\n\n' + body + "\n";
+  const oldBody = "## 现状\n- 版本 v2.14.3\n- 本地启动 `npm run dev -- --port 3001`\n- 部署在 app.example.com\n- 最后更新：2026-12-01";
+  const run = async (note, body_md) => {
+    seedPush({ [file]: card(oldBody), "inbox/u.json": item("note", note) });
+    const api = mockApi();
+    const llm = mockLlm({ route: () => ({ targets: [{ action: "update", slug }] }), merge: () => ({ body_md }) });
+    await runAction(ctxFor(checkout(), { api, llm }));
+    return api.calls.find((x) => x.method === "POST");
+  };
+  it.each([
+    ["升级到 2.15.0", oldBody.replace("v2.14.3", "v2.15.0").replace("2026-12-01", "2026-12-12")],
+    ["端口改成3002", oldBody.replace("3001", "3002")],
+    ["换了措辞", oldBody.replace("本地启动", "本机运行")],
+  ])("applies a routine update directly: %s", async (note, body) => {
+    expect(await run(note, body)).toBeUndefined();
+    expect(remoteFile(file)).toContain(body.split("\n")[1]);
+  });
+  it.each([
+    ["随便聊聊", oldBody.replace("3001", "3002")],
+    ["迁移到新服务器 10.0.0.9", oldBody.replace("v2.14.3", "v9.9.9").replace("3001", "4000").replace("app.example.com", "new.example.org").replace("npm run dev", "pnpm start")],
+  ])("sends unexplained or broad fact changes to review: %s", async (note, body) => {
+    const pr = await run(note, body);
+    expect(pr).toBeDefined();
+    expect(remoteFile(file)).toContain("3001");
+  });
+});
+
+describe("blocked pull requests", () => {
+  it("keeps the planned change, backs off and does not call the model again", async () => {
+    seedPush({ "inbox/s.json": item("session", "typed summary", { require_review: true }) });
+    const llm = mockLlm({ route: () => ({ targets: [{ action: "create", slug: "projects/b", title: "B" }] }), merge: () => ({ body_md: "## 现状\n- B" }) });
+    const api = mockApi();
+    api.prFails = true;
+    await expect(runAction(ctxFor(checkout(), { llm, api }))).rejects.toThrow(/Pull Request/);
+    expect(llm.calls).toHaveLength(2);
+    const saved = JSON.parse(remoteFile("inbox/s.json"));
+    expect(saved).toMatchObject({ pr_attempts: 1, retry_after: "2026-12-12T09:00:00.000Z" });
+    expect(saved.planned.changes[0].slug).toBe("projects/b");
+
+    // scheduled run before the retry time: nothing to do, no model call, no failure, warning kept
+    const later = await runAction(ctxFor(checkout(), { llm, api, event: "schedule", now: () => new Date("2026-12-12T08:30:00Z") }));
+    expect(llm.calls).toHaveLength(2);
+    expect(later.status.pr_error).toContain("Allow GitHub Actions");
+    expect(remoteFile("README.md")).toContain("无法创建修改提议");
+
+    // still blocked at the retry time: backs off longer, still no model call
+    await expect(runAction(ctxFor(checkout(), { llm, api, event: "schedule", now: () => new Date("2026-12-12T09:05:00Z") }))).rejects.toThrow(/Pull Request/);
+    expect(llm.calls).toHaveLength(2);
+    expect(JSON.parse(remoteFile("inbox/s.json"))).toMatchObject({ pr_attempts: 2, retry_after: "2026-12-12T12:05:00.000Z" });
+
+    // the owner fixes the setting and runs ctx sync (workflow_dispatch): opens the PR from the saved plan
+    api.prFails = false;
+    const fixed = await runAction(ctxFor(checkout(), { llm, api, event: "workflow_dispatch", now: () => new Date("2026-12-12T09:10:00Z") }));
+    expect(llm.calls).toHaveLength(2);
+    expect(remoteFile("inbox/s.json")).toBeNull();
+    expect(remoteFile("cards/projects/b.md", "contextcards/s")).toContain("- B");
+    expect(fixed.status.pr_error).toBe("");
+  });
+
+  it("plans again when the card changed after the plan was saved", async () => {
+    seedPush({ "cards/projects/c.md": '---\ntitle: "C"\nsummary: ""\ntags: []\nupdated: "2026-12-01T00:00:00Z"\n---\n\n## 现状\n- old\n', "inbox/s.json": item("session", "typed", { require_review: true }) });
+    const llm = mockLlm({ route: () => ({ targets: [{ action: "update", slug: "projects/c" }] }), merge: () => ({ body_md: "## 现状\n- old\n- new" }) });
+    const api = mockApi();
+    api.prFails = true;
+    await expect(runAction(ctxFor(checkout(), { llm, api }))).rejects.toThrow();
+    git(seed, "pull", "-q", "--ff-only", "origin", "main");
+    seedPush({ "cards/projects/c.md": '---\ntitle: "C"\nsummary: ""\ntags: []\nupdated: "2026-12-02T00:00:00Z"\n---\n\n## 现状\n- edited by hand\n' });
+    api.prFails = false;
+    await runAction(ctxFor(checkout(), { llm, api, event: "workflow_dispatch", now: () => new Date("2026-12-12T08:10:00Z") }));
+    expect(llm.calls).toHaveLength(4);
+    expect(remoteFile("inbox/s.json")).toBeNull();
   });
 });
 

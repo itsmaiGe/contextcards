@@ -20,7 +20,7 @@ import { fmtTime } from "../action/readme.mjs";
 import { connectTools, modelStep, registerDevice, runSetup } from "./setup.mjs";
 import { ask, confirm, bold, dim, green, info, interactive, ok, red, warn, yellow } from "./ui.mjs";
 
-const VERSION = "1.0.1";
+const VERSION = "1.0.2";
 
 const HELP = `ContextCards ${VERSION}
 
@@ -125,7 +125,7 @@ async function cmdStatus() {
     console.log(`${bold("待确认")}　${pending.length ? `${pending.length} 个修改提议：https://github.com/${cfg.repo}/pulls` : "没有"}`);
     if (status.last_run?.at) console.log(`${bold("最近整理")}　${fmtTime(status.last_run.at, Intl.DateTimeFormat().resolvedOptions().timeZone)}　${status.last_run.error ? red(status.last_run.error) : status.last_run.summary || ""}`);
     if (status.queue) console.log("收件箱　待处理 " + status.queue.pending + "，待重试 " + status.queue.waiting + "，失败 " + status.queue.failed);
-    if (status.pr_error) warn("无法创建修改提议：" + status.pr_error + "。请检查仓库权限和 Actions。");
+    if (status.pr_error) warn("无法创建修改提议：" + status.pr_error + "。");
   }
   const count = queued(outboxDir(cfg)).length;
   const legacy = queued(legacyOutbox()).length;

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// ContextCards ctx 1.0.1 — built from src/cli (https://github.com/itsmaige/contextcards)
+// ContextCards ctx 1.0.2 — built from src/cli (https://github.com/itsmaige/contextcards)
 import { createRequire as __ccCreateRequire } from "node:module"; const require = __ccCreateRequire(import.meta.url);
 var __create = Object.create;
 var __defProp = Object.defineProperty;
@@ -2235,22 +2235,22 @@ var require_nacl_fast = __commonJS({
         randombytes = fn;
       };
       (function() {
-        var crypto2 = typeof self !== "undefined" ? self.crypto || self.msCrypto : null;
-        if (crypto2 && crypto2.getRandomValues) {
+        var crypto3 = typeof self !== "undefined" ? self.crypto || self.msCrypto : null;
+        if (crypto3 && crypto3.getRandomValues) {
           var QUOTA = 65536;
           nacl2.setPRNG(function(x, n) {
             var i, v = new Uint8Array(n);
             for (i = 0; i < n; i += QUOTA) {
-              crypto2.getRandomValues(v.subarray(i, i + Math.min(n - i, QUOTA)));
+              crypto3.getRandomValues(v.subarray(i, i + Math.min(n - i, QUOTA)));
             }
             for (i = 0; i < n; i++) x[i] = v[i];
             cleanup(v);
           });
         } else if (typeof __require !== "undefined") {
-          crypto2 = __require("crypto");
-          if (crypto2 && crypto2.randomBytes) {
+          crypto3 = __require("crypto");
+          if (crypto3 && crypto3.randomBytes) {
             nacl2.setPRNG(function(x, n) {
-              var i, v = crypto2.randomBytes(n);
+              var i, v = crypto3.randomBytes(n);
               for (i = 0; i < n; i++) x[i] = v[i];
               cleanup(v);
             });
@@ -4253,6 +4253,7 @@ function serviceStatus() {
 }
 
 // src/cli/update.mjs
+import crypto2 from "node:crypto";
 import fs10 from "node:fs";
 import path12 from "node:path";
 var RELEASES = () => process.env.CONTEXTCARDS_RELEASES || "https://api.github.com/repos/itsmaige/contextcards/releases/latest";
@@ -4262,12 +4263,16 @@ async function latestRelease() {
   const r = await res.json();
   const asset = (r.assets || []).find((a) => a.name === "ctx.mjs");
   if (!asset) throw new Error("\u6700\u65B0\u7248\u672C\u91CC\u6CA1\u6709 ctx.mjs");
-  return { version: String(r.tag_name || "").replace(/^v/, ""), url: asset.browser_download_url };
+  const digest = /^sha256:([0-9a-f]{64})$/i.exec(String(asset.digest || ""))?.[1]?.toLowerCase() || "";
+  return { version: String(r.tag_name || "").replace(/^v/, ""), url: asset.browser_download_url, digest };
 }
 async function installRelease(rel) {
+  if (!rel.digest) throw new Error("\u65B0\u7248\u672C\u7F3A\u5C11\u6821\u9A8C\u503C\uFF0C\u672A\u5B89\u88C5");
   const res = await fetch(rel.url, { redirect: "follow", signal: AbortSignal.timeout(6e4) });
   if (!res.ok) throw new Error(`\u4E0B\u8F7D\u5931\u8D25\uFF08${res.status}\uFF09`);
-  const text = await res.text();
+  const bytes = Buffer.from(await res.arrayBuffer());
+  if (crypto2.createHash("sha256").update(bytes).digest("hex") !== rel.digest) throw new Error("\u4E0B\u8F7D\u7684\u6587\u4EF6\u4E0E\u53D1\u5E03\u8BB0\u5F55\u7684\u6821\u9A8C\u503C\u4E0D\u4E00\u81F4\uFF0C\u672A\u5B89\u88C5");
+  const text = bytes.toString("utf8");
   if (!text.includes("ContextCards")) throw new Error("\u4E0B\u8F7D\u7684\u5185\u5BB9\u4E0D\u5B8C\u6574");
   const dest = installedEntry();
   fs10.mkdirSync(path12.dirname(dest), { recursive: true, mode: 448 });
@@ -5252,7 +5257,7 @@ async function runSetup(args, version) {
 }
 
 // src/cli/cli.mjs
-var VERSION = "1.0.1";
+var VERSION = "1.0.2";
 var HELP = `ContextCards ${VERSION}
 
 \u7528\u6CD5\uFF1Actx <\u547D\u4EE4>
@@ -5354,7 +5359,7 @@ ${bold("\u6863\u6848")}\u3000${cards.length} \u4EFD`);
     console.log(`${bold("\u5F85\u786E\u8BA4")}\u3000${pending.length ? `${pending.length} \u4E2A\u4FEE\u6539\u63D0\u8BAE\uFF1Ahttps://github.com/${cfg.repo}/pulls` : "\u6CA1\u6709"}`);
     if (status.last_run?.at) console.log(`${bold("\u6700\u8FD1\u6574\u7406")}\u3000${fmtTime(status.last_run.at, Intl.DateTimeFormat().resolvedOptions().timeZone)}\u3000${status.last_run.error ? red(status.last_run.error) : status.last_run.summary || ""}`);
     if (status.queue) console.log("\u6536\u4EF6\u7BB1\u3000\u5F85\u5904\u7406 " + status.queue.pending + "\uFF0C\u5F85\u91CD\u8BD5 " + status.queue.waiting + "\uFF0C\u5931\u8D25 " + status.queue.failed);
-    if (status.pr_error) warn("\u65E0\u6CD5\u521B\u5EFA\u4FEE\u6539\u63D0\u8BAE\uFF1A" + status.pr_error + "\u3002\u8BF7\u68C0\u67E5\u4ED3\u5E93\u6743\u9650\u548C Actions\u3002");
+    if (status.pr_error) warn("\u65E0\u6CD5\u521B\u5EFA\u4FEE\u6539\u63D0\u8BAE\uFF1A" + status.pr_error + "\u3002");
   }
   const count = queued(outboxDir(cfg)).length;
   const legacy = queued(legacyOutbox()).length;

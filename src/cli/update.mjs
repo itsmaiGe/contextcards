@@ -1,4 +1,5 @@
 // Self-update from the latest GitHub release of itsmaige/contextcards.
+import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { appDir, installedEntry } from "./paths.mjs";
@@ -11,13 +12,18 @@ export async function latestRelease() {
   const r = await res.json();
   const asset = (r.assets || []).find((a) => a.name === "ctx.mjs");
   if (!asset) throw new Error("最新版本里没有 ctx.mjs");
-  return { version: String(r.tag_name || "").replace(/^v/, ""), url: asset.browser_download_url };
+  // GitHub records a SHA-256 digest for every uploaded asset; the download must match it.
+  const digest = /^sha256:([0-9a-f]{64})$/i.exec(String(asset.digest || ""))?.[1]?.toLowerCase() || "";
+  return { version: String(r.tag_name || "").replace(/^v/, ""), url: asset.browser_download_url, digest };
 }
 
 export async function installRelease(rel) {
+  if (!rel.digest) throw new Error("新版本缺少校验值，未安装");
   const res = await fetch(rel.url, { redirect: "follow", signal: AbortSignal.timeout(60_000) });
   if (!res.ok) throw new Error(`下载失败（${res.status}）`);
-  const text = await res.text();
+  const bytes = Buffer.from(await res.arrayBuffer());
+  if (crypto.createHash("sha256").update(bytes).digest("hex") !== rel.digest) throw new Error("下载的文件与发布记录的校验值不一致，未安装");
+  const text = bytes.toString("utf8");
   if (!text.includes("ContextCards")) throw new Error("下载的内容不完整");
   const dest = installedEntry();
   fs.mkdirSync(path.dirname(dest), { recursive: true, mode: 0o700 });
